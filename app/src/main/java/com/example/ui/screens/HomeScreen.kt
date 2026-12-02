@@ -24,6 +24,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -32,19 +34,26 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.AddShoppingCart
 import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.Bed
+import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Checkroom
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.LocalShipping
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -55,12 +64,14 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +80,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
@@ -76,6 +89,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -85,8 +99,22 @@ import com.example.model.ProductCategories
 import com.example.model.SortOption
 import com.example.model.formatPkr
 import com.example.ui.components.CachedProductImage
+import com.example.ui.components.DiscountPriceRow
+import com.example.ui.components.RatingSummaryRow
 import com.example.ui.components.StoreTrustStrip
+import com.example.ui.theme.BrandBlue
+import com.example.ui.theme.BrandBlueDeep
+import com.example.ui.theme.BrandBlueGradientEnd
 import com.example.viewmodel.StoreUiState
+import kotlinx.coroutines.delay
+
+/** Local-only price filter — applied on top of `uiState.filteredProducts`. */
+private enum class PriceFilter {
+  ALL,
+  UNDER_2000,
+  RANGE_2000_3000,
+  ABOVE_3000,
+}
 
 @Composable
 fun HomeScreen(
@@ -102,9 +130,26 @@ fun HomeScreen(
   onOpenSellerAdmin: () -> Unit,
   onOpenAccount: () -> Unit,
   modifier: Modifier = Modifier,
+  onOpenReturns: () -> Unit = {},
+  onOpenContact: () -> Unit = {},
 ) {
   val focusManager = LocalFocusManager.current
   val cartQuantities = remember(uiState.cartItems) { uiState.cartQuantityByProductId }
+  var priceFilter by remember { mutableStateOf(PriceFilter.ALL) }
+
+  // Price chips filter the already searched / sorted / categorised list.
+  // Sorting stays exactly as the ViewModel applied it (sale pricePkr).
+  val displayedProducts =
+    remember(uiState.filteredProducts, priceFilter) {
+      when (priceFilter) {
+        PriceFilter.ALL -> uiState.filteredProducts
+        PriceFilter.UNDER_2000 -> uiState.filteredProducts.filter { it.pricePkr < 2000 }
+        PriceFilter.RANGE_2000_3000 ->
+          uiState.filteredProducts.filter { it.pricePkr in 2000..3000 }
+        PriceFilter.ABOVE_3000 -> uiState.filteredProducts.filter { it.pricePkr > 3000 }
+      }
+    }
+  val heroProducts = remember(uiState.allProducts) { uiState.allProducts.take(5) }
 
   LazyVerticalGrid(
     columns = GridCells.Adaptive(minSize = 160.dp),
@@ -113,67 +158,30 @@ fun HomeScreen(
     horizontalArrangement = Arrangement.spacedBy(12.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    item(span = { GridItemSpan(maxLineSpan) }, key = "top_bar") {
-      MarketplaceTopHeader(
+    item(span = { GridItemSpan(maxLineSpan) }, key = "home_header") {
+      HomeHeader(
+        searchQuery = uiState.searchQuery,
+        onSearchQueryChange = onSearchQueryChange,
         cartCount = uiState.cartItemCount,
         onOpenCart = onOpenCart,
         onOpenSellerAdmin = onOpenSellerAdmin,
         onOpenAccount = onOpenAccount,
+        onSearchSubmit = { focusManager.clearFocus() },
       )
     }
 
-    item(span = { GridItemSpan(maxLineSpan) }, key = "search_bar") {
-      OutlinedTextField(
-        value = uiState.searchQuery,
-        onValueChange = onSearchQueryChange,
-        modifier = Modifier.fillMaxWidth().testTag("search_input"),
-        placeholder = {
-          Text(
-            text = stringResource(R.string.search_placeholder),
-            style = MaterialTheme.typography.bodyLarge,
-          )
-        },
-        leadingIcon = {
-          Icon(
-            imageVector = Icons.Filled.Search,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-          )
-        },
-        trailingIcon = {
-          AnimatedVisibility(
-            visible = uiState.searchQuery.isNotEmpty(),
-            enter = fadeIn(),
-            exit = fadeOut(),
-          ) {
-            IconButton(
-              onClick = { onSearchQueryChange("") },
-              modifier =
-                Modifier.minimumInteractiveComponentSize().testTag("clear_search_button"),
-            ) {
-              Icon(
-                imageVector = Icons.Filled.Close,
-                contentDescription = stringResource(R.string.clear_search),
-              )
-            }
-          }
-        },
-        singleLine = true,
-        shape = CircleShape,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-        colors =
-          OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-            focusedBorderColor = MaterialTheme.colorScheme.primary,
-            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-          ),
-      )
+    if (heroProducts.isNotEmpty()) {
+      item(span = { GridItemSpan(maxLineSpan) }, key = "hero_slider") {
+        HeroSlider(
+          products = heroProducts,
+          onProductClick = onProductClick,
+        )
+      }
     }
 
-    item(span = { GridItemSpan(maxLineSpan) }, key = "promo_banner") {
-      StorePromoBanner(
+    item(span = { GridItemSpan(maxLineSpan) }, key = "category_icons") {
+      CategoryIconStrip(
+        categories = uiState.availableCategories,
         selectedCategory = uiState.selectedCategory,
         onSelectCategory = onSelectCategory,
       )
@@ -192,11 +200,27 @@ fun HomeScreen(
       )
     }
 
+    item(span = { GridItemSpan(maxLineSpan) }, key = "price_filter_row") {
+      ShopByPriceChips(
+        selected = priceFilter,
+        onSelect = { priceFilter = it },
+      )
+    }
+
     item(span = { GridItemSpan(maxLineSpan) }, key = "results_sort_row") {
       ResultsAndSortRow(
-        count = uiState.filteredProducts.size,
+        count = displayedProducts.size,
         sortOption = uiState.sortOption,
         onSelectSortOption = onSelectSortOption,
+      )
+    }
+
+    item(span = { GridItemSpan(maxLineSpan) }, key = "latest_heading") {
+      Text(
+        text = stringResource(R.string.home_latest_products),
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onBackground,
       )
     }
 
@@ -214,7 +238,7 @@ fun HomeScreen(
           )
         }
       }
-      uiState.filteredProducts.isEmpty() -> {
+      displayedProducts.isEmpty() -> {
         item(span = { GridItemSpan(maxLineSpan) }, key = "empty_search") {
           EmptySearchState(
             hasCatalogProducts = uiState.allProducts.isNotEmpty(),
@@ -225,215 +249,400 @@ fun HomeScreen(
       }
       else -> {
         items(
-          items = uiState.filteredProducts,
+          items = displayedProducts,
           key = { it.id },
           contentType = { "product_card" },
         ) { product ->
+          // Contract: review summaries come from StoreUiState.reviewSummaries
+          // (added by the reviews agent). No summary / 0 reviews -> no stars.
+          val summary = uiState.reviewSummaries[product.id]
           ProductGridCard(
             product = product,
             inCartQuantity = cartQuantities[product.id] ?: 0,
+            averageRating = summary?.averageRating,
+            reviewCount = summary?.reviewCount ?: 0,
             onClick = { onProductClick(product) },
             onQuickAdd = { onQuickAddToCart(product) },
           )
         }
       }
     }
+
+    item(span = { GridItemSpan(maxLineSpan) }, key = "home_footer") {
+      HomeFooter(
+        onOpenReturns = onOpenReturns,
+        onOpenContact = onOpenContact,
+      )
+    }
   }
 }
 
 @Composable
-private fun MarketplaceTopHeader(
+private fun HomeHeader(
+  searchQuery: String,
+  onSearchQueryChange: (String) -> Unit,
   cartCount: Int,
   onOpenCart: () -> Unit,
   onOpenSellerAdmin: () -> Unit,
   onOpenAccount: () -> Unit,
+  onSearchSubmit: () -> Unit,
 ) {
-  Row(
-    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-    horizontalArrangement = Arrangement.SpaceBetween,
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Row(
-      modifier = Modifier.weight(1f),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      Box(
-        modifier =
-          Modifier.size(36.dp)
-            .clip(MaterialTheme.shapes.small)
-            .background(MaterialTheme.colorScheme.primary),
-        contentAlignment = Alignment.Center,
-      ) {
-        Icon(
-          imageVector = Icons.Filled.Storefront,
-          contentDescription = null,
-          tint = MaterialTheme.colorScheme.onPrimary,
-          modifier = Modifier.size(20.dp),
-        )
-      }
-      Column {
-        Text(
-          text = stringResource(R.string.app_name),
-          style = MaterialTheme.typography.titleLarge,
-          color = MaterialTheme.colorScheme.onBackground,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-          text = stringResource(R.string.tagline_pakistan_cod),
-          style = MaterialTheme.typography.labelSmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-        )
-      }
-    }
-
-    Spacer(modifier = Modifier.width(6.dp))
-
-    Row(
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-      Surface(
-        onClick = onOpenAccount,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.minimumInteractiveComponentSize().testTag("account_button"),
-      ) {
-        Box(
-          modifier = Modifier.size(44.dp),
-          contentAlignment = Alignment.Center,
-        ) {
-          Icon(
-            imageVector = Icons.Filled.Person,
-            contentDescription = "My Account",
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(22.dp),
-          )
-        }
-      }
-
-      Surface(
-        onClick = onOpenSellerAdmin,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.minimumInteractiveComponentSize().testTag("seller_admin_button"),
-      ) {
-        Box(
-          modifier = Modifier.size(44.dp),
-          contentAlignment = Alignment.Center,
-        ) {
-          Icon(
-            imageVector = Icons.Filled.AdminPanelSettings,
-            contentDescription = "Seller / Admin",
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(22.dp),
-          )
-        }
-      }
-
-      Surface(
-        onClick = onOpenCart,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.minimumInteractiveComponentSize().testTag("home_cart_button"),
-      ) {
-        Box(
-          modifier = Modifier.size(44.dp),
-          contentAlignment = Alignment.Center,
-        ) {
-          BadgedBox(
-            badge = {
-              if (cartCount > 0) {
-                Badge { Text(text = cartCount.toString()) }
-              }
-            }
-          ) {
-            Icon(
-              imageVector = Icons.Filled.ShoppingCart,
-              contentDescription = stringResource(R.string.nav_cart),
-              tint = MaterialTheme.colorScheme.primary,
-              modifier = Modifier.size(22.dp),
-            )
-          }
-        }
-      }
-    }
-  }
-}
-
-@Composable
-private fun StorePromoBanner(
-  selectedCategory: String,
-  onSelectCategory: (String) -> Unit,
-) {
-  val bannerGradient =
-    Brush.linearGradient(
-      colors =
-        listOf(
-          MaterialTheme.colorScheme.primary,
-          MaterialTheme.colorScheme.primary.copy(alpha = 0.90f),
-          MaterialTheme.colorScheme.secondary,
-        )
-    )
+  val headerGradient =
+    Brush.linearGradient(colors = listOf(BrandBlue, BrandBlueGradientEnd))
 
   Surface(
     modifier = Modifier.fillMaxWidth(),
     shape = MaterialTheme.shapes.large,
     shadowElevation = 2.dp,
   ) {
-    Box(modifier = Modifier.fillMaxWidth().background(bannerGradient).padding(18.dp)) {
-      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Surface(
-          color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.18f),
-          shape = CircleShape,
+    Column(
+      modifier = Modifier.fillMaxWidth().background(headerGradient).padding(16.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Row(
+          modifier = Modifier.weight(1f),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-          Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-          ) {
-            Icon(
-              imageVector = Icons.Filled.LocalShipping,
-              contentDescription = null,
-              tint = MaterialTheme.colorScheme.onPrimary,
-              modifier = Modifier.size(13.dp),
+          Icon(
+            imageVector = Icons.Filled.Storefront,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(28.dp),
+          )
+          Column {
+            Text(
+              text = stringResource(R.string.app_name),
+              style = MaterialTheme.typography.titleLarge,
+              fontWeight = FontWeight.Bold,
+              color = Color.White,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
             )
             Text(
-              text = "PAKISTAN WIDE CASH ON DELIVERY",
+              text = stringResource(R.string.tagline_pakistan_cod),
               style = MaterialTheme.typography.labelSmall,
-              color = MaterialTheme.colorScheme.onPrimary,
+              color = Color.White.copy(alpha = 0.85f),
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+          }
+        }
+
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+          IconButton(
+            onClick = onOpenAccount,
+            modifier = Modifier.minimumInteractiveComponentSize().testTag("account_button"),
+          ) {
+            Icon(
+              imageVector = Icons.Filled.Person,
+              contentDescription = "My Account",
+              tint = Color.White,
+              modifier = Modifier.size(24.dp),
+            )
+          }
+          IconButton(
+            onClick = onOpenSellerAdmin,
+            modifier =
+              Modifier.minimumInteractiveComponentSize().testTag("seller_admin_button"),
+          ) {
+            Icon(
+              imageVector = Icons.Filled.AdminPanelSettings,
+              contentDescription = "Seller / Admin",
+              tint = Color.White,
+              modifier = Modifier.size(24.dp),
+            )
+          }
+          IconButton(
+            onClick = onOpenCart,
+            modifier =
+              Modifier.minimumInteractiveComponentSize().testTag("home_cart_button"),
+          ) {
+            BadgedBox(
+              badge = {
+                if (cartCount > 0) {
+                  Badge(
+                    containerColor = Color.White,
+                    contentColor = BrandBlueDeep,
+                  ) { Text(text = cartCount.toString()) }
+                }
+              }
+            ) {
+              Icon(
+                imageVector = Icons.Filled.ShoppingCart,
+                contentDescription = stringResource(R.string.nav_cart),
+                tint = Color.White,
+                modifier = Modifier.size(24.dp),
+              )
+            }
+          }
+        }
+      }
+
+      OutlinedTextField(
+        value = searchQuery,
+        onValueChange = onSearchQueryChange,
+        modifier = Modifier.fillMaxWidth().testTag("search_input"),
+        placeholder = {
+          Text(
+            text = stringResource(R.string.search_placeholder),
+            style = MaterialTheme.typography.bodyLarge,
+          )
+        },
+        leadingIcon = {
+          Icon(
+            imageVector = Icons.Filled.Search,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+          )
+        },
+        trailingIcon = {
+          AnimatedVisibility(
+            visible = searchQuery.isNotEmpty(),
+            enter = fadeIn(),
+            exit = fadeOut(),
+          ) {
+            IconButton(
+              onClick = { onSearchQueryChange("") },
+              modifier =
+                Modifier.minimumInteractiveComponentSize().testTag("clear_search_button"),
+            ) {
+              Icon(
+                imageVector = Icons.Filled.Close,
+                contentDescription = stringResource(R.string.clear_search),
+              )
+            }
+          }
+        },
+        singleLine = true,
+        shape = CircleShape,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { onSearchSubmit() }),
+        colors =
+          OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = Color.White,
+            unfocusedContainerColor = Color.White,
+            disabledContainerColor = Color.White,
+            focusedBorderColor = Color.Transparent,
+            unfocusedBorderColor = Color.Transparent,
+            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+            cursorColor = MaterialTheme.colorScheme.primary,
+          ),
+      )
+    }
+  }
+}
+
+private fun categoryIcon(category: String): ImageVector {
+  val lower = category.lowercase()
+  return when {
+    lower == ProductCategories.ALL.lowercase() -> Icons.Filled.GridView
+    lower.contains("hoodie") -> Icons.Filled.Checkroom
+    lower.contains("suit") -> Icons.Filled.Checkroom
+    lower.contains("blanket") -> Icons.Filled.Bed
+    lower.contains("electronic") -> Icons.Filled.Headphones
+    lower.contains("hair") -> Icons.Filled.Spa
+    lower.contains("skin") -> Icons.Filled.Face
+    else -> Icons.Filled.Category
+  }
+}
+
+@Composable
+private fun CategoryIconStrip(
+  categories: List<String>,
+  selectedCategory: String,
+  onSelectCategory: (String) -> Unit,
+) {
+  Row(
+    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+    horizontalArrangement = Arrangement.spacedBy(16.dp),
+  ) {
+    categories.forEach { category ->
+      val isSelected = selectedCategory.equals(category, ignoreCase = true)
+      Column(
+        modifier =
+          Modifier.clickable { onSelectCategory(category) }
+            .testTag(
+              "category_icon_${category.lowercase().replace(" ", "_").replace("'", "")}"
+            ),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        Surface(
+          shape = CircleShape,
+          color =
+            if (isSelected) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.surfaceContainerLowest,
+          border =
+            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+          modifier = Modifier.size(56.dp),
+        ) {
+          Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+          ) {
+            Icon(
+              imageVector = categoryIcon(category),
+              contentDescription = null,
+              tint =
+                if (isSelected) MaterialTheme.colorScheme.onPrimary
+                else MaterialTheme.colorScheme.primary,
+              modifier = Modifier.size(26.dp),
             )
           }
         }
         Text(
-          text = "Cozy Blankets & Men's Unstitched Suits",
-          style = MaterialTheme.typography.titleLarge,
-          color = MaterialTheme.colorScheme.onPrimary,
+          text = category,
+          style = MaterialTheme.typography.labelSmall,
+          fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+          color =
+            if (isSelected) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.onSurface,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
         )
-        Text(
-          text = "Direct doorstep delivery across Pakistan. Pay cash to the rider on arrival.",
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.90f),
-        )
-        Row(
-          modifier = Modifier.padding(top = 2.dp),
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          BannerCategoryShortcut(
-            label = "Shop Blankets",
-            active = selectedCategory.equals(ProductCategories.BLANKETS, ignoreCase = true),
-            onClick = { onSelectCategory(ProductCategories.BLANKETS) },
+      }
+    }
+  }
+}
+
+@Composable
+private fun HeroSlider(
+  products: List<Product>,
+  onProductClick: (Product) -> Unit,
+) {
+  val pagerState = rememberPagerState(pageCount = { products.size })
+
+  // Auto-advance every 4 seconds; wraps back to the first slide.
+  LaunchedEffect(products.size) {
+    if (products.size > 1) {
+      while (true) {
+        delay(4000)
+        runCatching {
+          val next = (pagerState.currentPage + 1) % products.size
+          pagerState.animateScrollToPage(next)
+        }
+      }
+    }
+  }
+
+  Column(
+    modifier = Modifier.fillMaxWidth(),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    HorizontalPager(
+      state = pagerState,
+      modifier = Modifier.fillMaxWidth().testTag("hero_slider"),
+    ) { page ->
+      val product = products[page]
+      Card(
+        modifier =
+          Modifier.fillMaxWidth().clickable { onProductClick(product) },
+        shape = MaterialTheme.shapes.large,
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+      ) {
+        Box(modifier = Modifier.fillMaxWidth().height(190.dp)) {
+          CachedProductImage(
+            imageRes = product.imageRes,
+            imageUri = product.coverImageUrl,
+            contentDescription = product.name,
+            cacheKey = "hero_${product.id}",
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop,
           )
-          BannerCategoryShortcut(
-            label = "Shop Men's Suits",
-            active = selectedCategory.equals(ProductCategories.MENS_SUITS, ignoreCase = true),
-            onClick = { onSelectCategory(ProductCategories.MENS_SUITS) },
+          Box(
+            modifier =
+              Modifier.fillMaxSize()
+                .background(
+                  Brush.verticalGradient(
+                    colors =
+                      listOf(
+                        Color.Transparent,
+                        Color.Black.copy(alpha = 0.15f),
+                        Color.Black.copy(alpha = 0.72f),
+                      )
+                  )
+                )
+          )
+          Surface(
+            modifier = Modifier.align(Alignment.TopEnd).padding(10.dp),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+            shape = CircleShape,
+          ) {
+            Text(
+              text = stringResource(R.string.home_discount_badge),
+              style = MaterialTheme.typography.labelSmall,
+              fontWeight = FontWeight.Bold,
+              color = com.example.ui.theme.DiscountGreen,
+              modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+          }
+          Column(
+            modifier =
+              Modifier.align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+          ) {
+            Text(
+              text = product.name,
+              style = MaterialTheme.typography.titleMedium,
+              fontWeight = FontWeight.Bold,
+              color = Color.White,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+            Row(
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text(
+                text = formatPkr(product.pricePkr),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+              )
+              Text(
+                text = formatPkr(product.originalPricePkr),
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.75f),
+                textDecoration = TextDecoration.LineThrough,
+              )
+            }
+          }
+        }
+      }
+    }
+
+    if (products.size > 1) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        products.forEachIndexed { index, _ ->
+          val selected = index == pagerState.currentPage
+          Box(
+            modifier =
+              Modifier.padding(horizontal = 3.dp)
+                .size(
+                  width = if (selected) 18.dp else 8.dp,
+                  height = 8.dp,
+                )
+                .clip(CircleShape)
+                .background(
+                  if (selected) MaterialTheme.colorScheme.primary
+                  else MaterialTheme.colorScheme.outlineVariant
+                )
           )
         }
       }
@@ -442,26 +651,61 @@ private fun StorePromoBanner(
 }
 
 @Composable
-private fun BannerCategoryShortcut(
-  label: String,
-  active: Boolean,
-  onClick: () -> Unit,
+private fun ShopByPriceChips(
+  selected: PriceFilter,
+  onSelect: (PriceFilter) -> Unit,
 ) {
-  Surface(
-    onClick = onClick,
-    shape = CircleShape,
-    color =
-      if (active) MaterialTheme.colorScheme.onPrimary
-      else MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.2f),
-    contentColor =
-      if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary,
+  Column(
+    modifier = Modifier.fillMaxWidth(),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     Text(
-      text = label,
-      style = MaterialTheme.typography.labelMedium,
+      text = stringResource(R.string.home_shop_by_price),
+      style = MaterialTheme.typography.titleMedium,
       fontWeight = FontWeight.SemiBold,
-      modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+      color = MaterialTheme.colorScheme.onBackground,
     )
+    Row(
+      modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      PriceFilter.entries.forEach { filter ->
+        val labelRes =
+          when (filter) {
+            PriceFilter.ALL -> R.string.price_filter_all
+            PriceFilter.UNDER_2000 -> R.string.price_filter_under_2000
+            PriceFilter.RANGE_2000_3000 -> R.string.price_filter_2000_3000
+            PriceFilter.ABOVE_3000 -> R.string.price_filter_above_3000
+          }
+        val isSelected = filter == selected
+        FilterChip(
+          selected = isSelected,
+          onClick = { onSelect(filter) },
+          modifier =
+            Modifier.minimumInteractiveComponentSize()
+              .testTag("price_filter_${filter.name.lowercase()}"),
+          label = {
+            Text(
+              text = stringResource(labelRes),
+              style = MaterialTheme.typography.labelLarge,
+            )
+          },
+          colors =
+            FilterChipDefaults.filterChipColors(
+              selectedContainerColor = MaterialTheme.colorScheme.primary,
+              selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+              containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+              labelColor = MaterialTheme.colorScheme.onSurface,
+            ),
+          border =
+            FilterChipDefaults.filterChipBorder(
+              enabled = true,
+              selected = isSelected,
+              borderColor = MaterialTheme.colorScheme.outlineVariant,
+            ),
+        )
+      }
+    }
   }
 }
 
@@ -596,6 +840,8 @@ private fun ResultsAndSortRow(
 private fun ProductGridCard(
   product: Product,
   inCartQuantity: Int,
+  averageRating: Float?,
+  reviewCount: Int,
   onClick: () -> Unit,
   onQuickAdd: () -> Unit,
 ) {
@@ -637,22 +883,20 @@ private fun ProductGridCard(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
           )
         }
-        Surface(
-          modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
-          color =
-            if (product.isAvailable) MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.95f)
-            else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.95f),
-          shape = CircleShape,
-        ) {
-          Text(
-            text = if (product.isAvailable) "COD" else "Out of Stock",
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color =
-              if (product.isAvailable) MaterialTheme.colorScheme.onTertiaryContainer
-              else MaterialTheme.colorScheme.onErrorContainer,
-            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-          )
+        if (!product.isAvailable) {
+          Surface(
+            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.95f),
+            shape = CircleShape,
+          ) {
+            Text(
+              text = "Out of Stock",
+              style = MaterialTheme.typography.labelSmall,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.onErrorContainer,
+              modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+            )
+          }
         }
         if (inCartQuantity > 0 && product.isAvailable) {
           Surface(
@@ -682,34 +926,32 @@ private fun ProductGridCard(
           minLines = 2,
           overflow = TextOverflow.Ellipsis,
         )
-        Text(
-          text = product.shortSpec,
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
+        // Stars only when there is a real summary with at least one review.
+        if (averageRating != null && reviewCount > 0) {
+          RatingSummaryRow(
+            averageRating = averageRating,
+            reviewCount = reviewCount,
+          )
+        }
+        DiscountPriceRow(
+          salePricePkr = product.pricePkr,
+          originalPricePkr = product.originalPricePkr,
+          saleStyle = MaterialTheme.typography.titleMedium,
         )
-        Spacer(modifier = Modifier.height(2.dp))
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          Column {
-            Text(
-              text = formatPkr(product.pricePkr),
-              style = MaterialTheme.typography.titleMedium,
-              fontWeight = FontWeight.Bold,
-              color = MaterialTheme.colorScheme.primary,
-            )
-            Text(
-              text = if (product.isAvailable) "Free Delivery" else "Out of Stock",
-              style = MaterialTheme.typography.labelSmall,
-              color =
-                if (product.isAvailable) MaterialTheme.colorScheme.tertiary
-                else MaterialTheme.colorScheme.error,
-            )
-          }
+          Text(
+            text =
+              if (product.isAvailable) stringResource(R.string.home_free_delivery)
+              else "Out of Stock",
+            style = MaterialTheme.typography.labelSmall,
+            color =
+              if (product.isAvailable) com.example.ui.theme.DiscountGreen
+              else MaterialTheme.colorScheme.error,
+          )
           Surface(
             onClick = { if (product.isAvailable) onQuickAdd() },
             enabled = product.isAvailable,
@@ -734,6 +976,68 @@ private fun ProductGridCard(
               )
             }
           }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun HomeFooter(
+  onOpenReturns: () -> Unit,
+  onOpenContact: () -> Unit,
+) {
+  val footerGradient =
+    Brush.linearGradient(colors = listOf(BrandBlueDeep, BrandBlue))
+
+  Surface(
+    modifier = Modifier.fillMaxWidth(),
+    shape = MaterialTheme.shapes.large,
+    shadowElevation = 2.dp,
+  ) {
+    Column(
+      modifier = Modifier.fillMaxWidth().background(footerGradient).padding(20.dp),
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      Text(
+        text = stringResource(R.string.app_name),
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.Bold,
+        color = Color.White,
+      )
+      Text(
+        text = stringResource(R.string.footer_tagline),
+        style = MaterialTheme.typography.bodyMedium,
+        color = Color.White.copy(alpha = 0.90f),
+      )
+      Text(
+        text = stringResource(R.string.footer_trust_line),
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold,
+        color = Color.White,
+      )
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        Button(
+          onClick = onOpenReturns,
+          colors =
+            ButtonDefaults.buttonColors(
+              containerColor = Color.White,
+              contentColor = BrandBlueDeep,
+            ),
+          modifier = Modifier.testTag("footer_returns_button"),
+        ) {
+          Text(text = stringResource(R.string.home_returns_delivery))
+        }
+        OutlinedButton(
+          onClick = onOpenContact,
+          colors =
+            ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+          border = BorderStroke(1.dp, Color.White),
+          modifier = Modifier.testTag("footer_contact_button"),
+        ) {
+          Text(text = stringResource(R.string.home_contact_us))
         }
       }
     }

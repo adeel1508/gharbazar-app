@@ -12,9 +12,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.filled.SupportAgent
 import androidx.compose.material.icons.outlined.LocalShipping
 import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material.icons.outlined.Storefront
+import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -53,10 +55,12 @@ import com.example.R
 import com.example.ui.screens.AdminRouteScreen
 import com.example.ui.screens.CartScreen
 import com.example.ui.screens.CheckoutScreen
+import com.example.ui.screens.ContactScreen
 import com.example.ui.screens.CustomerAccountScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.OrderConfirmationScreen
 import com.example.ui.screens.ProductDetailScreen
+import com.example.ui.screens.ReturnsScreen
 import com.example.viewmodel.StoreViewModel
 import kotlinx.coroutines.launch
 
@@ -68,6 +72,8 @@ object StoreRoutes {
   const val CONFIRMATION = "confirmation"
   const val ADMIN = "seller_admin"
   const val ACCOUNT = "account"
+  const val CONTACT = "contact"
+  const val RETURNS = "returns"
 
   fun productDetail(productId: String): String = "product/$productId"
 }
@@ -100,6 +106,13 @@ private enum class TopLevelTab(
     unselectedIcon = Icons.Outlined.LocalShipping,
     testTag = "nav_checkout",
   ),
+  SUPPORT(
+    route = StoreRoutes.CONTACT,
+    labelRes = R.string.nav_support,
+    selectedIcon = Icons.Filled.SupportAgent,
+    unselectedIcon = Icons.Outlined.SupportAgent,
+    testTag = "nav_support",
+  ),
 }
 
 @Composable
@@ -112,7 +125,13 @@ fun GharBazarApp() {
   val currentDestination = navBackStackEntry?.destination
   val currentRoute = currentDestination?.route
   val showTopLevelNav =
-    currentRoute in listOf(StoreRoutes.HOME, StoreRoutes.CART, StoreRoutes.CHECKOUT)
+    currentRoute in
+      listOf(
+        StoreRoutes.HOME,
+        StoreRoutes.CART,
+        StoreRoutes.CHECKOUT,
+        StoreRoutes.CONTACT,
+      )
 
   val snackbarHostState = remember { SnackbarHostState() }
   val coroutineScope = rememberCoroutineScope()
@@ -230,6 +249,8 @@ fun GharBazarApp() {
                 viewModel.prepareCustomerEntry()
                 navController.navigate(StoreRoutes.ACCOUNT)
               },
+              onOpenReturns = { navController.navigate(StoreRoutes.RETURNS) },
+              onOpenContact = { navigateToTab(StoreRoutes.CONTACT) },
             )
           }
 
@@ -266,6 +287,22 @@ fun GharBazarApp() {
                 viewModel.addToCart(selectedProduct, qty)
                 navigateToTab(StoreRoutes.CHECKOUT)
               },
+              reviewSummary = uiState.reviewSummaries[productId],
+              reviews = uiState.reviewsByProduct[productId].orEmpty(),
+            )
+          }
+
+          composable(StoreRoutes.CONTACT) {
+            ContactScreen(
+              onBack = { navController.popBackStack() },
+              onOpenReturns = { navController.navigate(StoreRoutes.RETURNS) },
+            )
+          }
+
+          composable(StoreRoutes.RETURNS) {
+            ReturnsScreen(
+              onBack = { navController.popBackStack() },
+              onOpenContact = { navController.navigate(StoreRoutes.CONTACT) },
             )
           }
 

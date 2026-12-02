@@ -111,6 +111,14 @@ data class Product(
   val isAvailable: Boolean
     get() = inStock && stockQuantity > 0
 
+  /**
+   * Display-only original price: the sale price is shown as 25% OFF, so the
+   * struck-through original is price / 0.75. Firestore `pricePkr` is never
+   * changed — cart and checkout totals still use `pricePkr`.
+   */
+  val originalPricePkr: Int
+    get() = Math.round(pricePkr / 0.75).toInt()
+
   val galleryImageUrls: List<String>
     get() = resolveGalleryImageUrls(imageUris, imageUri)
 

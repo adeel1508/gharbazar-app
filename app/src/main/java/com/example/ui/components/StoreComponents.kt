@@ -16,10 +16,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.AssignmentReturn
 import androidx.compose.material.icons.filled.LocalShipping
+import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.RadioButtonChecked
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -41,7 +44,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -49,6 +54,10 @@ import coil.request.CachePolicy
 import coil.request.ImageRequest
 import com.example.R
 import com.example.model.formatPkr
+import com.example.ui.theme.DiscountGreen
+import com.example.ui.theme.StarGold
+import com.example.ui.theme.StarGrey
+import kotlin.math.roundToInt
 
 @Composable
 fun CachedProductImage(
@@ -100,18 +109,18 @@ fun StoreTrustStrip(modifier: Modifier = Modifier) {
       verticalAlignment = Alignment.CenterVertically,
     ) {
       TrustPill(
+        icon = Icons.Filled.Payments,
+        label = stringResource(R.string.trust_cash_on_delivery),
+        modifier = Modifier.weight(1f),
+      )
+      TrustPill(
         icon = Icons.Filled.LocalShipping,
-        label = "COD Only",
+        label = stringResource(R.string.trust_free_delivery),
         modifier = Modifier.weight(1f),
       )
       TrustPill(
-        icon = Icons.Filled.CheckCircle,
-        label = "Free Delivery",
-        modifier = Modifier.weight(1f),
-      )
-      TrustPill(
-        icon = Icons.Filled.VerifiedUser,
-        label = "Quality Checked",
+        icon = Icons.Filled.AssignmentReturn,
+        label = stringResource(R.string.trust_7_day_return),
         modifier = Modifier.weight(1f),
       )
     }
@@ -143,6 +152,113 @@ private fun TrustPill(
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
     )
+  }
+}
+
+/**
+ * Five gold stars for a product rating. Filled stars = round(averageRating),
+ * the rest are light grey. Shared with the product detail screen.
+ */
+@Composable
+fun RatingStars(
+  averageRating: Float,
+  modifier: Modifier = Modifier,
+) {
+  val filledCount = averageRating.roundToInt().coerceIn(0, 5)
+  Row(
+    modifier = modifier,
+    horizontalArrangement = Arrangement.spacedBy(1.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    for (index in 0 until 5) {
+      Icon(
+        imageVector = if (index < filledCount) Icons.Filled.Star else Icons.Filled.StarBorder,
+        contentDescription = null,
+        tint = if (index < filledCount) StarGold else StarGrey,
+        modifier = Modifier.size(16.dp),
+      )
+    }
+  }
+}
+
+/**
+ * Stars followed by text like "4.5 (12 reviews)".
+ */
+@Composable
+fun RatingSummaryRow(
+  averageRating: Float,
+  reviewCount: Int,
+  modifier: Modifier = Modifier,
+) {
+  Row(
+    modifier = modifier,
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    RatingStars(averageRating = averageRating)
+    Text(
+      text = stringResource(R.string.reviews_count_format, averageRating, reviewCount),
+      style = MaterialTheme.typography.labelMedium,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
+  }
+}
+
+/**
+ * Bold sale price + struck-through original price + green "25% OFF" badge.
+ * `salePricePkr` is the real price (cart/checkout still use it); the original
+ * is display-only.
+ */
+@Composable
+fun DiscountPriceRow(
+  salePricePkr: Int,
+  originalPricePkr: Int,
+  modifier: Modifier = Modifier,
+  saleStyle: TextStyle = MaterialTheme.typography.headlineMedium,
+  showBadge: Boolean = true,
+) {
+  Column(
+    modifier = modifier,
+    verticalArrangement = Arrangement.spacedBy(2.dp),
+  ) {
+    Row(
+      horizontalArrangement = Arrangement.spacedBy(6.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Text(
+        text = formatPkr(salePricePkr),
+        style = saleStyle.copy(fontWeight = FontWeight.Bold),
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+      if (showBadge) {
+        Surface(
+          color = DiscountGreen,
+          contentColor = com.example.ui.theme.OnDiscountGreen,
+          shape = CircleShape,
+        ) {
+          Text(
+            text = stringResource(R.string.home_discount_badge),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+          )
+        }
+      }
+    }
+    if (originalPricePkr > salePricePkr) {
+      Text(
+        text = formatPkr(originalPricePkr),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textDecoration = TextDecoration.LineThrough,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+    }
   }
 }
 

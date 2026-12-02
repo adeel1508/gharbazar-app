@@ -29,6 +29,9 @@ import com.example.data.NoOpCartStore
 import com.example.data.OrderRepository
 import com.example.data.ProductCatalog
 import com.example.data.ProductRepository
+import com.example.data.Review
+import com.example.data.ReviewRepository
+import com.example.data.ReviewSummary
 import com.example.data.SavedCartEntry
 import com.example.data.SharedPreferencesCartStore
 import com.example.model.CartItem
@@ -116,6 +119,10 @@ data class StoreUiState(
   val pickedPhotos: List<PickedPhotoItem> = emptyList(),
   val isCheckingForUpdates: Boolean = false,
   val manualUpdateDialogState: ManualUpdateDialogState? = null,
+  // Approved customer reviews, grouped by product (reviews are optional:
+  // empty when none exist or loading failed, never an error state).
+  val reviewSummaries: Map<String, ReviewSummary> = emptyMap(),
+  val reviewsByProduct: Map<String, List<Review>> = emptyMap(),
 ) {
   val cartItemCount: Int
     get() = cartItems.sumOf { it.quantity }
@@ -142,6 +149,7 @@ class StoreViewModel(
   private val cartStore: CartStore = NoOpCartStore,
   private val imageUploadService: ImageUploadService = NoOpImageUploadService,
   private val appUpdateDataSource: AppUpdateDataSource = NoOpAppUpdateDataSource,
+  private val reviewRepository: ReviewRepository? = null,
   private val currentVersionCode: Int = BuildConfig.VERSION_CODE,
   private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
@@ -240,6 +248,30 @@ class StoreViewModel(
     viewModelScope.launch {
       orderRepository.myOrdersState.collect { myOrdersState ->
         _uiState.update { it.copy(myOrdersState = myOrdersState) }
+      }
+    }
+
+    // Approved reviews (optional content — never blocks products or crashes
+    // startup). Loaded once at startup, grouped by product, with a per-product
+    // average rating + count for the product cards and detail screen.
+    viewModelScope.launch {
+      val repository = reviewRepository ?: return@launch
+      val reviews =
+        withContext(ioDispatcher) {
+          runCatching { repository.fetchApprovedReviews() }.getOrElse { emptyList() }
+        }
+      if (reviews.isEmpty()) return@launch
+      val byProduct = reviews.groupBy { it.productId }
+      val summaries =
+        byProduct.mapValues { (_, productReviews) ->
+          ReviewSummary(
+            averageRating =
+              productReviews.map { it.rating }.average().toFloat(),
+            reviewCount = productReviews.size,
+          )
+        }
+      _uiState.update {
+        it.copy(reviewSummaries = summaries, reviewsByProduct = byProduct)
       }
     }
   }
@@ -1113,6 +1145,7 @@ class StoreViewModel(
           val cartStore = SharedPreferencesCartStore(appContext)
           val imageUploadService = CloudinaryImageUploader(appContext)
           val appUpdateDataSource = FirestoreAppUpdateDataSource(appContext)
+          val reviewRepository = ReviewRepository(appContext)
           return StoreViewModel(
             repository = repository,
             passwordManager = passwordManager,
@@ -1122,6 +1155,7 @@ class StoreViewModel(
             cartStore = cartStore,
             imageUploadService = imageUploadService,
             appUpdateDataSource = appUpdateDataSource,
+            reviewRepository = reviewRepository,
             currentVersionCode = BuildConfig.VERSION_CODE,
           ) as T
         }

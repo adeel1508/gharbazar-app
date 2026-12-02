@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Strings for the Support (Contact Us), Returns & Delivery, discount badge
+  and Customer Reviews UI added in the app redesign (Part 2).
+  Kept separate from strings.xml, which belongs to the Part 1 agent.
+-->
+<resources>
+    <string name="nav_support">Support</string>
+
+    <string name="contact_title">Contact Us</string>
+    <string name="contact_subtitle">Ask our assistant anything about products, prices, delivery and returns — or send us a support request.</string>
+    <string name="support_chat_title">Live Chat</string>
+    <string name="support_chat_setup_notice">Live chat is being set up — please use the form below.</string>
+    <string name="support_chat_unreachable">Couldn\'t reach support right now — please use the form below.</string>
+    <string name="support_chat_input_hint">Type your message…</string>
+    <string name="support_chat_send">Send</string>
+    <string name="support_form_title">Support Request Form</string>
+    <string name="support_form_subtitle">If your issue needs a person to look into it, send us the details below and our team will contact you.</string>
+    <string name="support_name_label">Your Name *</string>
+    <string name="support_contact_label">Phone / Email *</string>
+    <string name="support_order_label">Order Number (optional)</string>
+    <string name="support_issue_label">Issue Details *</string>
+    <string name="support_submit">Submit Request</string>
+    <string name="support_success">Thank you! Your request has been received. Our team will contact you soon.</string>
+    <string name="support_error">Sorry, we could not send your request. Please try again in a moment.</string>
+    <string name="support_validation_error">Please fill in your name, phone/email and issue details.</string>
+
+    <string name="returns_title">Returns &amp; Delivery</string>
+    <string name="returns_policy_title">7-Day Easy Returns</string>
+    <string name="returns_policy_body">You can return your order within 7 days after delivery if the item is unused, unworn and in its original packaging.</string>
+    <string name="returns_how_title">How to Return</string>
+    <string name="returns_how_body">Contact our support team through the Contact Us page with your order number and the reason for return. Our team will arrange the pickup, and you can hand the parcel to our delivery rider when they arrive to collect it.</string>
+    <string name="returns_delivery_title">Delivery Information</string>
+    <string name="returns_delivery_body">FREE all over Pakistan — Major cities: delivery within 2 working days. Villages &amp; small cities: delivery within 4 working days.</string>
+    <string name="returns_payment_title">Payment</string>
+    <string name="returns_payment_body">Cash on Delivery (COD) only — you pay only when your order arrives.</string>
+    <string name="returns_contact_link">Questions about a return? Contact our support team.</string>
+
+    <string name="reviews_title">Customer Reviews</string>
+    <string name="reviews_empty">No reviews yet — be the first to review this product.</string>
+    <string name="discount_badge">25% OFF</string>
+</resources>

@@ -73,4 +73,21 @@
     <string name="sign_out">Sign out</string>
     <string name="my_orders_title">My Orders</string>
     <string name="refresh">Refresh</string>
+    <!-- Home redesign (PriceOye-like) -->
+    <string name="home_latest_products">Latest Products</string>
+    <string name="home_shop_by_price">Shop by Price</string>
+    <string name="price_filter_all">All Prices</string>
+    <string name="price_filter_under_2000">Under Rs 2,000</string>
+    <string name="price_filter_2000_3000">Rs 2,000–3,000</string>
+    <string name="price_filter_above_3000">Above Rs 3,000</string>
+    <string name="home_free_delivery">Free Delivery</string>
+    <string name="home_discount_badge">25% OFF</string>
+    <string name="reviews_count_format">%1$.1f (%2$d reviews)</string>
+    <string name="trust_cash_on_delivery">Cash on Delivery</string>
+    <string name="trust_free_delivery">Free Delivery</string>
+    <string name="trust_7_day_return">7-Day Return</string>
+    <string name="footer_tagline">Premium winter blankets and men\'s unstitched suits, delivered to your doorstep anywhere in Pakistan.</string>
+    <string name="footer_trust_line">Cash on Delivery • Free Delivery • 7-Day Return</string>
+    <string name="home_returns_delivery">Returns &amp; Delivery</string>
+    <string name="home_contact_us">Contact Us</string>
 </resources>

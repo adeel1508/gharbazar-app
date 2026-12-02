@@ -60,17 +60,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.Review
+import com.example.data.ReviewSummary
 import com.example.model.Product
+import com.example.model.formatOrderTimeForDisplay
 import com.example.model.formatPkr
 import com.example.ui.components.CachedProductImage
 import com.example.ui.components.CodTrustBadge
 import com.example.ui.components.QuantityStepper
+import com.example.ui.components.RatingSummaryRow
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -82,6 +88,8 @@ fun ProductDetailScreen(
   onOpenCart: () -> Unit,
   onAddToCart: (Product, Int) -> Unit,
   onBuyNowCod: (Product, Int) -> Unit,
+  reviewSummary: ReviewSummary? = null,
+  reviews: List<Review> = emptyList(),
   modifier: Modifier = Modifier,
 ) {
   var selectedQuantity by remember(product?.id) { mutableIntStateOf(1) }
@@ -261,6 +269,8 @@ fun ProductDetailScreen(
           )
           ProductDetailInfoColumn(
             product = product,
+            reviewSummary = reviewSummary,
+            reviews = reviews,
             modifier = Modifier.weight(1.1f),
           )
         }
@@ -273,7 +283,12 @@ fun ProductDetailScreen(
           verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
           ProductSwipeableGallery(product = product, modifier = Modifier.fillMaxWidth())
-          ProductDetailInfoColumn(product = product, modifier = Modifier.fillMaxWidth())
+          ProductDetailInfoColumn(
+            product = product,
+            reviewSummary = reviewSummary,
+            reviews = reviews,
+            modifier = Modifier.fillMaxWidth(),
+          )
           Spacer(modifier = Modifier.height(12.dp))
         }
       }
@@ -401,7 +416,12 @@ private fun ProductSwipeableGallery(
 }
 
 @Composable
-private fun ProductDetailInfoColumn(product: Product, modifier: Modifier = Modifier) {
+private fun ProductDetailInfoColumn(
+  product: Product,
+  reviewSummary: ReviewSummary? = null,
+  reviews: List<Review> = emptyList(),
+  modifier: Modifier = Modifier,
+) {
   Column(
     modifier = modifier,
     verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -442,6 +462,28 @@ private fun ProductDetailInfoColumn(product: Product, modifier: Modifier = Modif
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.testTag("detail_price_text"),
       )
+      // 25% OFF display: strikethrough original price + green badge.
+      // originalPricePkr is the pre-discount price (price / 0.75).
+      if (product.originalPricePkr > product.pricePkr) {
+        Text(
+          text = formatPkr(product.originalPricePkr),
+          style = MaterialTheme.typography.titleMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          textDecoration = TextDecoration.LineThrough,
+        )
+        Surface(
+          color = Color(0xFF16A34A),
+          contentColor = Color.White,
+          shape = CircleShape,
+        ) {
+          Text(
+            text = stringResource(R.string.discount_badge),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+          )
+        }
+      }
       Surface(
         color =
           if (product.isAvailable) MaterialTheme.colorScheme.surfaceContainerLow
@@ -601,6 +643,95 @@ private fun ProductDetailInfoColumn(product: Product, modifier: Modifier = Modif
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
+    }
+
+    // Customer Reviews — approved reviews only (seeded/admin-added).
+    // No write UI here: reviews never come from customers in the app.
+    Card(
+      modifier = Modifier.fillMaxWidth(),
+      colors =
+        CardDefaults.cardColors(
+          containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+        ),
+      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+      shape = MaterialTheme.shapes.medium,
+    ) {
+      Column(
+        modifier = Modifier.padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        Text(
+          text = stringResource(R.string.reviews_title),
+          style = MaterialTheme.typography.titleMedium,
+          color = MaterialTheme.colorScheme.onSurface,
+        )
+        if (reviewSummary != null) {
+          RatingSummaryRow(
+            averageRating = reviewSummary.averageRating,
+            reviewCount = reviewSummary.reviewCount,
+          )
+        }
+        if (reviews.isEmpty()) {
+          Text(
+            text = stringResource(R.string.reviews_empty),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        } else {
+          reviews.forEachIndexed { index, review ->
+            if (index > 0) {
+              HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+            ReviewItem(review = review)
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun ReviewItem(review: Review, modifier: Modifier = Modifier) {
+  val dateText =
+    if (review.createdAtMillis > 0L) {
+      formatOrderTimeForDisplay(timestampIso = null, timestampMillis = review.createdAtMillis)
+    } else {
+      ""
+    }
+  Column(
+    modifier = modifier.fillMaxWidth(),
+    verticalArrangement = Arrangement.spacedBy(4.dp),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.SpaceBetween,
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Text(
+        text = review.author,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurface,
+      )
+      if (dateText.isNotEmpty()) {
+        Text(
+          text = dateText,
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+    }
+    Text(
+      text = "★".repeat(review.rating.coerceIn(0, 5)) + "☆".repeat(5 - review.rating.coerceIn(0, 5)),
+      style = MaterialTheme.typography.bodyMedium,
+      color = Color(0xFFF59E0B),
+    )
+    if (review.text.isNotBlank()) {
+      Text(
+        text = review.text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
     }
   }
 }
