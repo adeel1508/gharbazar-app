@@ -256,7 +256,7 @@ fun ContactScreen(
 
           if (messages.isEmpty()) {
             Text(
-              text = stringResource(R.string.support_chat_setup_notice),
+              text = stringResource(R.string.support_chat_empty_hint),
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

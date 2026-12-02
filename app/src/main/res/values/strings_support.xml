@@ -11,6 +11,7 @@
     <string name="contact_subtitle">Ask our assistant anything about products, prices, delivery and returns — or send us a support request.</string>
     <string name="support_chat_title">Live Chat</string>
     <string name="support_chat_setup_notice">Live chat is being set up — please use the form below.</string>
+    <string name="support_chat_empty_hint">Ask anything about products, prices, delivery and returns.</string>
     <string name="support_chat_unreachable">Couldn\'t reach support right now — please use the form below.</string>
     <string name="support_chat_input_hint">Type your message…</string>
     <string name="support_chat_send">Send</string>
