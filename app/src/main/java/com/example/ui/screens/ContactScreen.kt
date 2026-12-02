@@ -509,7 +509,7 @@ private fun postJson(urlString: String, jsonBody: String): String {
     connection.requestMethod = "POST"
     connection.setRequestProperty("Content-Type", "application/json")
     connection.connectTimeout = 15_000
-    connection.readTimeout = 30_000
+    connection.readTimeout = 60_000 // 2026-12-02: raised from 30s — Gemini flash took ~51s per chat reply, the 30s timeout showed the fallback before the reply arrived; lite model now answers in ~3s, 60s is the safety net
     connection.doOutput = true
     OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use { writer ->
       writer.write(jsonBody)
