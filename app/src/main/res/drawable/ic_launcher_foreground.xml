@@ -1,8 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item
-        android:width="66dp"
-        android:height="66dp"
-        android:drawable="@drawable/ic_gharbazar_fg_1795368929190"
-        android:gravity="center" />
-</layer-list>
+<!-- Launcher icon foreground: white bold "G" monogram (GharBazar) on the
+     blue background (ic_launcher_background.xml, #1B7FD4).
+     Vector drawable, 108x108 viewport; the glyph is a stroked G (near-full
+     circle arc + horizontal bar) centred in the 66dp adaptive-icon safe
+     zone (21..87). Replaces the old layer-list, which referenced a
+     drawable (@drawable/ic_gharbazar_fg_1795368929190) that did not exist
+     in the repo — that is why the launcher icon never changed. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="10"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M70.7,34.1 A26,26 0 1,0 70.7,73.9 L70.7,54 L54,54" />
+</vector>
