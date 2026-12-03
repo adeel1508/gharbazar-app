@@ -43,7 +43,12 @@ android {
   buildTypes {
     release {
       isCrunchPngs = false
-      isMinifyEnabled = false
+      // v1.0.32: R8 minify + resource shrinking ON to cut APK size
+      // (was off; DEX was ~57 MB). Libraries ship their own consumer
+      // ProGuard rules; the app uses no reflection / toObject() /
+      // Parcelable / serialization, so no extra keep rules are needed.
+      isMinifyEnabled = true
+      isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
@@ -97,7 +102,9 @@ dependencies {
   implementation(libs.androidx.compose.foundation)
   implementation(libs.androidx.compose.ui)
   implementation(libs.androidx.compose.ui.graphics)
-  implementation(libs.androidx.compose.ui.tooling.preview)
+  // v1.0.32: moved to debugImplementation — @Preview is not used in
+  // main source, so release builds do not need it.
+  debugImplementation(libs.androidx.compose.ui.tooling.preview)
   implementation(libs.androidx.core.ktx)
   // implementation(libs.androidx.datastore.preferences)
   implementation(libs.androidx.lifecycle.runtime.compose)
