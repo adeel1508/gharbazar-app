@@ -8,6 +8,7 @@ import com.example.data.OrderRepository
 import com.example.data.ProductCatalog
 import com.example.data.isAdminAccount
 import com.example.data.validateCustomerCredentials
+import com.example.data.validateResetEmail
 import com.example.model.ConfirmedOrder
 import com.example.model.OrderStatus
 import com.example.viewmodel.OrderSyncState
@@ -94,6 +95,58 @@ class CustomerAuthTest {
     assertTrue(
       vm.uiState.value.customerAuthError!!.contains("Seller / Admin")
     )
+  }
+
+  @Test
+  fun resetCustomerPassword_successSetsMessage() {
+    val fakeAuth = FakeCustomerAuth()
+    val vm = createVm(fakeAuth = fakeAuth)
+
+    vm.resetCustomerPassword("ayesha@gmail.com")
+
+    assertEquals("ayesha@gmail.com", fakeAuth.lastResetEmail)
+    assertEquals(
+      "Password reset link sent to your email. Please check your inbox (and spam folder).",
+      vm.uiState.value.customerAuthMessage,
+    )
+    assertNull(vm.uiState.value.customerAuthError)
+    assertFalse(vm.uiState.value.isCustomerAuthBusy)
+    // Reset never signs anyone in.
+    assertNull(vm.uiState.value.customerAccount)
+  }
+
+  @Test
+  fun resetCustomerPassword_invalidEmailSetsError() {
+    val fakeAuth = FakeCustomerAuth()
+    val vm = createVm(fakeAuth = fakeAuth)
+
+    vm.resetCustomerPassword("not-an-email")
+
+    assertNull(fakeAuth.lastResetEmail)
+    assertNotNull(vm.uiState.value.customerAuthError)
+    assertNull(vm.uiState.value.customerAuthMessage)
+    assertFalse(vm.uiState.value.isCustomerAuthBusy)
+  }
+
+  @Test
+  fun resetCustomerPassword_failureSetsError() {
+    val fakeAuth = FakeCustomerAuth(failNext = "Firebase Auth is not available.")
+    val vm = createVm(fakeAuth = fakeAuth)
+
+    vm.resetCustomerPassword("ayesha@gmail.com")
+
+    assertEquals("Firebase Auth is not available.", vm.uiState.value.customerAuthError)
+    assertNull(vm.uiState.value.customerAuthMessage)
+    assertFalse(vm.uiState.value.isCustomerAuthBusy)
+  }
+
+  @Test
+  fun validateResetEmail_rejectsBadInputAndAcceptsGoodInput() {
+    assertNotNull(validateResetEmail(""))
+    assertNotNull(validateResetEmail("not-an-email"))
+    assertNotNull(validateResetEmail("a@b"))
+    assertNull(validateResetEmail("a@b.com"))
+    assertNull(validateResetEmail("  ayesha@gmail.com  "))
   }
 
   @Test
@@ -237,6 +290,18 @@ class CustomerAuthTest {
     var failNext: String? = null,
   ) : CustomerAuthDataSource {
     override fun currentCustomer(): CustomerAccount? = signedIn
+
+    var lastResetEmail: String? = null
+
+    override suspend fun resetPassword(email: String): Result<Unit> {
+      failNext?.let { return Result.failure(IllegalStateException(it)) }
+      val cleanEmail = email.trim()
+      validateResetEmail(cleanEmail)?.let {
+        return Result.failure(IllegalArgumentException(it))
+      }
+      lastResetEmail = cleanEmail
+      return Result.success(Unit)
+    }
 
     override suspend fun signUp(
       name: String,

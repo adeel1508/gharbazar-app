@@ -8,6 +8,7 @@ import com.example.model.ProductSpec
 import com.example.model.resolveGalleryImageUrls
 import com.example.model.sanitizeProductForCloudSave
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.MetadataChanges
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -165,6 +166,15 @@ class FirestoreProductDataSource(
       val inStock = (get("inStock") as? Boolean) ?: true
       val stockQuantity = safeInt("stockQuantity") ?: if (inStock) 10 else 0
 
+      // Display-only discount (0–90); null means the 25% store default.
+      val discountPct = safeInt("discountPct")?.coerceIn(0, 90)
+
+      // Newest-first signal: the `updatedAt` timestamp when present, else
+      // the `prod_<millis>` document id the website's add scripts use, else 0.
+      val updatedAtMillis =
+        getTimestamp("updatedAt")?.toDate()?.time
+          ?: productId.removePrefix("prod_").toLongOrNull()?.takeIf { it > 0 } ?: 0L
+
       val rawSpecs = get("specs") as? List<*>
       val parsedSpecs =
         rawSpecs
@@ -197,6 +207,8 @@ class FirestoreProductDataSource(
         imageUris = galleryUrls,
         inStock = inStock,
         stockQuantity = stockQuantity,
+        discountPct = discountPct,
+        updatedAtMillis = updatedAtMillis,
       )
     }.onFailure { err ->
       Log.w(TAG, "Skipping malformed product document $id: ${err.message}")
@@ -249,7 +261,11 @@ class FirestoreProductDataSource(
           "inStock" to sanitized.inStock,
           "stockQuantity" to sanitized.stockQuantity,
           "specs" to sanitized.specs.map { mapOf("label" to it.label, "value" to it.value) },
+          // Written on every admin save so future saves/reads can rank by
+          // newest; FieldValue is resolved server-side by Firestore.
+          "updatedAt" to FieldValue.serverTimestamp(),
         )
+      sanitized.discountPct?.let { pct -> map["discountPct"] = pct }
       sanitized.coverImageUrl?.let { cover ->
         map["imageUri"] = cover
       }

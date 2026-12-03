@@ -156,6 +156,7 @@ fun AdminRouteScreen(
     uploadedImageUrls: List<String>,
     inStock: Boolean,
     stockQuantity: Int,
+    discountPct: Int,
     onResult: (Result<Unit>) -> Unit,
   ) -> Unit,
   onDeleteProduct: (String) -> Unit,
@@ -737,6 +738,7 @@ private fun AdminDashboardScreen(
     uploadedImageUrls: List<String>,
     inStock: Boolean,
     stockQuantity: Int,
+    discountPct: Int,
     onResult: (Result<Unit>) -> Unit,
   ) -> Unit,
   onDeleteProduct: (String) -> Unit,
@@ -1079,6 +1081,7 @@ private fun AdminDashboardScreen(
         uploadedUrls,
         inStock,
         stockQty,
+        discountPct,
         onSaveDone ->
         onSaveProduct(
           showEditorForProduct?.id,
@@ -1093,6 +1096,7 @@ private fun AdminDashboardScreen(
           uploadedUrls,
           inStock,
           stockQty,
+          discountPct,
         ) { result ->
           if (result.isSuccess) {
             onClearPickedPhotos()
@@ -1695,12 +1699,18 @@ private fun AdminProductEditorDialog(
     uploadedImageUrls: List<String>,
     inStock: Boolean,
     stockQuantity: Int,
+    discountPct: Int,
     onResult: (Result<Unit>) -> Unit,
   ) -> Unit,
 ) {
   var name by remember(initialProduct) { mutableStateOf(initialProduct?.name.orEmpty()) }
   var priceText by remember(initialProduct) {
     mutableStateOf(initialProduct?.pricePkr?.toString().orEmpty())
+  }
+  // Display-only discount % (default 25, range 0–90). The sale price never
+  // changes — only the struck-through original and the "% OFF" badge do.
+  var discountText by remember(initialProduct) {
+    mutableStateOf(initialProduct?.discountPct?.toString() ?: "25")
   }
   var categoryText by remember(initialProduct) {
     mutableStateOf(initialProduct?.category ?: ProductCategories.BLANKETS)
@@ -1773,6 +1783,24 @@ private fun AdminProductEditorDialog(
           singleLine = true,
           keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
           modifier = Modifier.fillMaxWidth().testTag("admin_product_price_input"),
+        )
+
+        OutlinedTextField(
+          value = discountText,
+          onValueChange = { input ->
+            discountText = input.filter { it.isDigit() }.take(2)
+            errorText = null
+          },
+          label = { Text("Discount % (0–90)") },
+          suffix = { Text("% OFF") },
+          singleLine = true,
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+          modifier = Modifier.fillMaxWidth().testTag("admin_product_discount_input"),
+        )
+        Text(
+          text = "Display only — the sale price above never changes. The badge shows this % OFF and the struck-through price is worked out from it.",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         Text(
@@ -1971,6 +1999,7 @@ private fun AdminProductEditorDialog(
         onClick = {
           val parsedPrice = priceText.toIntOrNull()
           val parsedQty = stockQtyText.toIntOrNull() ?: 0
+          val parsedDiscount = discountText.toIntOrNull()
           val typedLines =
             photoUrlsText
               .lines()
@@ -1989,6 +2018,8 @@ private fun AdminProductEditorDialog(
             name.isBlank() -> errorText = "Product name is required."
             parsedPrice == null || parsedPrice <= 0 ->
               errorText = "Enter a valid price in PKR."
+            parsedDiscount == null || parsedDiscount !in 0..90 ->
+              errorText = "Discount must be a number between 0 and 90."
             categoryText.isBlank() -> errorText = "Category is required."
             fabric.isBlank() -> errorText = "Fabric detail is required."
             size.isBlank() -> errorText = "Size / cutting detail is required."
@@ -2017,6 +2048,7 @@ private fun AdminProductEditorDialog(
                 uploadedUrls,
                 inStock,
                 parsedQty,
+                parsedDiscount!!,
               ) { result ->
                 if (result.isFailure) {
                   errorText =

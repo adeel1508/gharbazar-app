@@ -259,6 +259,7 @@ fun GharBazarApp() {
               uiState = uiState,
               onSignUp = viewModel::signUpCustomer,
               onSignIn = viewModel::signInCustomer,
+              onResetPassword = viewModel::resetCustomerPassword,
               onSignOut = viewModel::signOutCustomer,
               onMyOrdersOpened = viewModel::onMyOrdersOpened,
               onRefreshMyOrders = viewModel::refreshMyOrders,

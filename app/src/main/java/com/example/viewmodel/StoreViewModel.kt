@@ -37,6 +37,7 @@ import com.example.data.SharedPreferencesCartStore
 import com.example.model.CartItem
 import com.example.model.CheckoutFormState
 import com.example.model.ConfirmedOrder
+import com.example.model.DEFAULT_DISCOUNT_PCT
 import com.example.model.OrderStatus
 import com.example.model.Product
 import com.example.model.ProductCategories
@@ -111,6 +112,8 @@ data class StoreUiState(
   val customerAccount: CustomerAccount? = null,
   val isCustomerAuthBusy: Boolean = false,
   val customerAuthError: String? = null,
+  /** Success notice for customer auth (e.g. reset link sent). Cleared on next auth action. */
+  val customerAuthMessage: String? = null,
   val myOrdersState: CustomerOrdersLoadState = CustomerOrdersLoadState.Idle,
   // Admin data & dialogs
   val adminOrdersState: AdminOrdersLoadState = AdminOrdersLoadState.Idle,
@@ -562,7 +565,13 @@ class StoreViewModel(
 
   fun signUpCustomer(name: String, email: String, password: String) {
     if (_uiState.value.isCustomerAuthBusy) return
-    _uiState.update { it.copy(isCustomerAuthBusy = true, customerAuthError = null) }
+    _uiState.update {
+      it.copy(
+        isCustomerAuthBusy = true,
+        customerAuthError = null,
+        customerAuthMessage = null,
+      )
+    }
 
     viewModelScope.launch {
       val result =
@@ -596,7 +605,13 @@ class StoreViewModel(
 
   fun signInCustomer(email: String, password: String) {
     if (_uiState.value.isCustomerAuthBusy) return
-    _uiState.update { it.copy(isCustomerAuthBusy = true, customerAuthError = null) }
+    _uiState.update {
+      it.copy(
+        isCustomerAuthBusy = true,
+        customerAuthError = null,
+        customerAuthMessage = null,
+      )
+    }
 
     viewModelScope.launch {
       val result =
@@ -626,6 +641,51 @@ class StoreViewModel(
     }
   }
 
+  /**
+   * Sends a Firebase password-reset email. The success message is generic
+   * on purpose — Firebase succeeds even for an email with no account, so
+   * the message never reveals whether the account exists.
+   */
+  fun resetCustomerPassword(email: String) {
+    if (_uiState.value.isCustomerAuthBusy) return
+    _uiState.update {
+      it.copy(
+        isCustomerAuthBusy = true,
+        customerAuthError = null,
+        customerAuthMessage = null,
+      )
+    }
+
+    viewModelScope.launch {
+      val result =
+        withContext(ioDispatcher) {
+          runCatching { customerAuthDataSource.resetPassword(email) }
+            .getOrElse { Result.failure(it) }
+        }
+      _uiState.update { state ->
+        result.fold(
+          onSuccess = {
+            state.copy(
+              isCustomerAuthBusy = false,
+              customerAuthError = null,
+              customerAuthMessage =
+                "Password reset link sent to your email. Please check your inbox (and spam folder).",
+            )
+          },
+          onFailure = { error ->
+            state.copy(
+              isCustomerAuthBusy = false,
+              customerAuthError =
+                error.localizedMessage?.takeIf { it.isNotBlank() }
+                  ?: "Could not send the reset link. Please try again.",
+              customerAuthMessage = null,
+            )
+          },
+        )
+      }
+    }
+  }
+
   fun signOutCustomer() {
     customerAuthDataSource.signOut()
     orderRepository.resetMyOrdersState()
@@ -641,7 +701,7 @@ class StoreViewModel(
   }
 
   fun clearCustomerAuthError() {
-    _uiState.update { it.copy(customerAuthError = null) }
+    _uiState.update { it.copy(customerAuthError = null, customerAuthMessage = null) }
   }
 
   // --- Customer My Orders (Refresh ONLY on My Orders open or Refresh tap) ---
@@ -930,6 +990,7 @@ class StoreViewModel(
     uploadedImageUrls: List<String>,
     inStock: Boolean,
     stockQuantity: Int,
+    discountPct: Int = DEFAULT_DISCOUNT_PCT,
     onResult: (Result<Unit>) -> Unit = {},
   ) {
     val normalizedCategory = ProductCategories.normalize(category)
@@ -978,6 +1039,10 @@ class StoreViewModel(
           imageUris = combinedImageUrls,
           inStock = inStock,
           stockQuantity = cleanQty,
+          // Display-only discount (default 25, 0–90); the sale price is
+          // untouched — only the badge and struck-through original derive
+          // from it. Written to Firestore as `discountPct`.
+          discountPct = discountPct.coerceIn(0, 90),
         )
       )
 
@@ -1198,6 +1263,8 @@ object NoOpCustomerAuthDataSource : CustomerAuthDataSource {
   ): Result<CustomerAccount> =
     Result.failure(IllegalStateException("Auth not configured"))
   override suspend fun signIn(email: String, password: String): Result<CustomerAccount> =
+    Result.failure(IllegalStateException("Auth not configured"))
+  override suspend fun resetPassword(email: String): Result<Unit> =
     Result.failure(IllegalStateException("Auth not configured"))
   override fun signOut() = Unit
 }

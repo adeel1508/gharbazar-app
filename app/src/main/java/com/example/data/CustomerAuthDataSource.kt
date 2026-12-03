@@ -34,6 +34,18 @@ fun validateCustomerCredentials(
   return null
 }
 
+/**
+ * Email validation for a password reset (no password involved).
+ * Returns an error message, or null when the email is acceptable.
+ */
+fun validateResetEmail(email: String): String? {
+  val clean = email.trim()
+  if (clean.isBlank() || !clean.contains("@") || !clean.contains(".")) {
+    return "Please enter a valid email address."
+  }
+  return null
+}
+
 data class CustomerAccount(
   val uid: String,
   val email: String,
@@ -51,6 +63,14 @@ interface CustomerAuthDataSource {
   suspend fun signUp(name: String, email: String, password: String): Result<CustomerAccount>
 
   suspend fun signIn(email: String, password: String): Result<CustomerAccount>
+
+  /**
+   * Sends a Firebase password-reset email to [email].
+   * Same reset the website uses (`sendPasswordResetEmail`). Firebase replies
+   * with success even for an email with no account (enumeration protection),
+   * so callers must always show the same generic success message.
+   */
+  suspend fun resetPassword(email: String): Result<Unit>
 
   fun signOut()
 }
@@ -150,6 +170,22 @@ class FirebaseCustomerAuthDataSource(
       }
       user.toCustomerAccount()
         ?: throw IllegalStateException("Login failed. Please try again.")
+    }
+  }
+
+  override suspend fun resetPassword(email: String): Result<Unit> {
+    val cleanEmail = email.trim()
+    val validationError = validateResetEmail(cleanEmail)
+    if (validationError != null) {
+      return Result.failure(IllegalArgumentException(validationError))
+    }
+    val firebaseAuth =
+      auth ?: return Result.failure(IllegalStateException("Firebase Auth is not available."))
+
+    // Firebase deliberately succeeds even when no account uses this email,
+    // so the caller shows the same generic success message either way.
+    return runCatching {
+      firebaseAuth.sendPasswordResetEmail(cleanEmail).await()
     }
   }
 

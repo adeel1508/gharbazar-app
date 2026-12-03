@@ -462,8 +462,8 @@ private fun ProductDetailInfoColumn(
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.testTag("detail_price_text"),
       )
-      // 25% OFF display: strikethrough original price + green badge.
-      // originalPricePkr is the pre-discount price (price / 0.75).
+      // Display-only discount: struck-through original price + green badge
+      // with the product's own "% OFF" (default 25%). Sale price unchanged.
       if (product.originalPricePkr > product.pricePkr) {
         Text(
           text = formatPkr(product.originalPricePkr),
@@ -477,7 +477,7 @@ private fun ProductDetailInfoColumn(
           shape = CircleShape,
         ) {
           Text(
-            text = stringResource(R.string.discount_badge),
+            text = product.discountLabel,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),

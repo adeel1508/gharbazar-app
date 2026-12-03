@@ -80,6 +80,7 @@ fun CustomerAccountScreen(
   uiState: StoreUiState,
   onSignUp: (name: String, email: String, password: String) -> Unit,
   onSignIn: (email: String, password: String) -> Unit,
+  onResetPassword: (email: String) -> Unit,
   onSignOut: () -> Unit,
   onMyOrdersOpened: () -> Unit,
   onRefreshMyOrders: () -> Unit,
@@ -126,8 +127,10 @@ fun CustomerAccountScreen(
           CustomerAuthForm(
             isBusy = uiState.isCustomerAuthBusy,
             errorMessage = uiState.customerAuthError,
+            successMessage = uiState.customerAuthMessage,
             onSignUp = onSignUp,
             onSignIn = onSignIn,
+            onResetPassword = onResetPassword,
             onClearAuthError = onClearAuthError,
             onBrowseProducts = onBrowseProducts,
           )
@@ -148,8 +151,10 @@ fun CustomerAccountScreen(
 private fun CustomerAuthForm(
   isBusy: Boolean,
   errorMessage: String?,
+  successMessage: String?,
   onSignUp: (name: String, email: String, password: String) -> Unit,
   onSignIn: (email: String, password: String) -> Unit,
+  onResetPassword: (email: String) -> Unit,
   onClearAuthError: () -> Unit,
   onBrowseProducts: () -> Unit,
 ) {
@@ -265,8 +270,30 @@ private fun CustomerAuthForm(
 
       Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.End,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
       ) {
+        // Login mode only: reset link goes to the typed email (same Firebase
+        // reset the website uses). Hidden in sign-up mode.
+        if (!isSignUpMode) {
+          TextButton(
+            onClick = {
+              val cleanEmail = email.trim()
+              if (cleanEmail.isEmpty() || !cleanEmail.contains("@")) {
+                localError = "Please enter a valid email address."
+              } else {
+                localError = null
+                onResetPassword(cleanEmail)
+              }
+            },
+            enabled = !isBusy,
+            modifier = Modifier.minimumInteractiveComponentSize().testTag("account_forgot_password_button"),
+          ) {
+            Text("Forgot password?")
+          }
+        } else {
+          Spacer(modifier = Modifier.width(8.dp))
+        }
         TextButton(
           onClick = {
             showPassword = !showPassword
@@ -284,6 +311,15 @@ private fun CustomerAuthForm(
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.error,
           modifier = Modifier.testTag("account_auth_error"),
+        )
+      }
+
+      if (successMessage != null) {
+        Text(
+          text = successMessage,
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.tertiary,
+          modifier = Modifier.testTag("account_reset_message"),
         )
       }
 

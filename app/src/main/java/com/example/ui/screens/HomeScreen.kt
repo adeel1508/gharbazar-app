@@ -98,6 +98,7 @@ import com.example.model.Product
 import com.example.model.ProductCategories
 import com.example.model.SortOption
 import com.example.model.formatPkr
+import com.example.model.selectDailyHeroProducts
 import com.example.ui.components.CachedProductImage
 import com.example.ui.components.DiscountPriceRow
 import com.example.ui.components.RatingSummaryRow
@@ -149,7 +150,10 @@ fun HomeScreen(
         PriceFilter.ABOVE_3000 -> uiState.filteredProducts.filter { it.pricePkr > 3000 }
       }
     }
-  val heroProducts = remember(uiState.allProducts) { uiState.allProducts.take(5) }
+  // Daily hero: same 5 products for every user on the same calendar day,
+  // rotating automatically — newest + highest-discount first. See DailyHero.
+  val heroProducts =
+    remember(uiState.allProducts) { selectDailyHeroProducts(uiState.allProducts) }
 
   LazyVerticalGrid(
     columns = GridCells.Adaptive(minSize = 160.dp),
@@ -573,18 +577,20 @@ private fun HeroSlider(
                   )
                 )
           )
-          Surface(
-            modifier = Modifier.align(Alignment.TopEnd).padding(10.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-            shape = CircleShape,
-          ) {
-            Text(
-              text = stringResource(R.string.home_discount_badge),
-              style = MaterialTheme.typography.labelSmall,
-              fontWeight = FontWeight.Bold,
-              color = com.example.ui.theme.DiscountGreen,
-              modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            )
+          if (product.effectiveDiscountPct > 0) {
+            Surface(
+              modifier = Modifier.align(Alignment.TopEnd).padding(10.dp),
+              color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+              shape = CircleShape,
+            ) {
+              Text(
+                text = product.discountLabel,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = com.example.ui.theme.DiscountGreen,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+              )
+            }
           }
           Column(
             modifier =
@@ -937,6 +943,7 @@ private fun ProductGridCard(
           salePricePkr = product.pricePkr,
           originalPricePkr = product.originalPricePkr,
           saleStyle = MaterialTheme.typography.titleMedium,
+          discountPct = product.effectiveDiscountPct,
         )
         Row(
           modifier = Modifier.fillMaxWidth(),

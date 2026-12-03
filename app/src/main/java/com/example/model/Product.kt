@@ -91,6 +91,9 @@ fun sanitizeProductForCloudSave(product: Product): Product {
   )
 }
 
+/** Store-wide default discount shown when a product has no own `discountPct`. */
+const val DEFAULT_DISCOUNT_PCT = 25
+
 data class Product(
   val id: String,
   val name: String,
@@ -107,17 +110,41 @@ data class Product(
   val imageUris: List<String> = emptyList(),
   val inStock: Boolean = true,
   val stockQuantity: Int = 20,
+  /**
+   * Display-only discount percentage (Firestore `discountPct`, 0–90).
+   * Null means "no per-product discount set" — the store-wide default of 25%
+   * applies. The sale price (`pricePkr`) never changes; only the
+   * struck-through original price and the "% OFF" badge are derived from it.
+   */
+  val discountPct: Int? = null,
+  /**
+   * Last-update time in epoch millis (Firestore `updatedAt`, or the
+   * `prod_<millis>` document id when `updatedAt` is absent). 0 when unknown.
+   * Used to rank the daily hero banner's newest products.
+   */
+  val updatedAtMillis: Long = 0L,
 ) {
   val isAvailable: Boolean
     get() = inStock && stockQuantity > 0
 
+  /** Effective discount: the product's own `discountPct`, or the 25% default. */
+  val effectiveDiscountPct: Int
+    get() = discountPct?.coerceIn(0, 90) ?: DEFAULT_DISCOUNT_PCT
+
+  /** Badge text, e.g. "25% OFF" / "50% OFF". Hidden by callers when 0%. */
+  val discountLabel: String
+    get() = "$effectiveDiscountPct% OFF"
+
   /**
-   * Display-only original price: the sale price is shown as 25% OFF, so the
-   * struck-through original is price / 0.75. Firestore `pricePkr` is never
-   * changed — cart and checkout totals still use `pricePkr`.
+   * Display-only original price: sale price shown as [effectiveDiscountPct]%
+   * OFF, so the struck-through original is price / (1 - pct/100). Firestore
+   * `pricePkr` is never changed — cart and checkout totals still use it.
+   * With the default 25% this is price / 0.75, exactly as before.
    */
   val originalPricePkr: Int
-    get() = Math.round(pricePkr / 0.75).toInt()
+    get() =
+      if (effectiveDiscountPct <= 0) pricePkr
+      else Math.round(pricePkr / (1.0 - effectiveDiscountPct / 100.0)).toInt()
 
   val galleryImageUrls: List<String>
     get() = resolveGalleryImageUrls(imageUris, imageUri)

@@ -53,6 +53,7 @@ import coil.compose.AsyncImage
 import coil.request.CachePolicy
 import coil.request.ImageRequest
 import com.example.R
+import com.example.model.DEFAULT_DISCOUNT_PCT
 import com.example.model.formatPkr
 import com.example.ui.theme.DiscountGreen
 import com.example.ui.theme.StarGold
@@ -207,9 +208,10 @@ fun RatingSummaryRow(
 }
 
 /**
- * Bold sale price + struck-through original price + green "25% OFF" badge.
+ * Bold sale price + struck-through original price + green "% OFF" badge.
  * `salePricePkr` is the real price (cart/checkout still use it); the original
- * is display-only.
+ * is display-only, derived from [discountPct]. A 0% discount shows the sale
+ * price only — no badge, no struck-through price.
  */
 @Composable
 fun DiscountPriceRow(
@@ -218,6 +220,7 @@ fun DiscountPriceRow(
   modifier: Modifier = Modifier,
   saleStyle: TextStyle = MaterialTheme.typography.headlineMedium,
   showBadge: Boolean = true,
+  discountPct: Int = DEFAULT_DISCOUNT_PCT,
 ) {
   Column(
     modifier = modifier,
@@ -234,14 +237,14 @@ fun DiscountPriceRow(
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )
-      if (showBadge) {
+      if (showBadge && discountPct > 0) {
         Surface(
           color = DiscountGreen,
           contentColor = com.example.ui.theme.OnDiscountGreen,
           shape = CircleShape,
         ) {
           Text(
-            text = stringResource(R.string.home_discount_badge),
+            text = "$discountPct% OFF",
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
