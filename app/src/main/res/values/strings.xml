@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">GharBazar</string>
+    <string name="app_name">Zango</string>
     <string name="tagline_pakistan_cod">Pakistan\'s Trusted Store • Cash on Delivery Only</string>
     <string name="nav_home">Home</string>
     <string name="nav_cart">Cart</string>
@@ -53,7 +53,7 @@
     <string name="cart_empty_checkout_title">Add items before checkout</string>
     <string name="cart_empty_checkout_subtitle">Your cart is currently empty. Add blankets or unstitched suits to place a Cash on Delivery order.</string>
     <string name="order_confirmed_title">Order Confirmed!</string>
-    <string name="order_confirmed_subtitle">Thank you for shopping with GharBazar. Your Cash on Delivery order has been received and will be dispatched shortly.</string>
+    <string name="order_confirmed_subtitle">Thank you for shopping with Zango. Your Cash on Delivery order has been received and will be dispatched shortly.</string>
     <string name="order_number_label">Order Number</string>
     <string name="continue_shopping">Continue Shopping</string>
     <string name="back">Back</string>

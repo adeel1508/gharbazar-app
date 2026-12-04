@@ -330,7 +330,7 @@ private fun AdminCloudSignInScreen(
 
           Text(
             text =
-              "Sign in with your GharBazar Firebase admin account to manage live products and view customer orders.",
+              "Sign in with your Zango Firebase admin account to manage live products and view customer orders.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -1115,7 +1115,7 @@ private fun AdminDashboardScreen(
       title = { Text("Delete Product?") },
       text = {
         Text(
-          "Are you sure you want to delete \"${target.name}\"? This will remove it from the GharBazar store immediately."
+          "Are you sure you want to delete \"${target.name}\"? This will remove it from the Zango store immediately."
         )
       },
       confirmButton = {
@@ -1179,7 +1179,7 @@ private fun AdminCloudSyncCard(
       CatalogSyncStatus.Loading ->
         Triple(
           "Connecting to Firestore…",
-          "Syncing product catalogue with GharBazar cloud.",
+          "Syncing product catalogue with Zango cloud.",
           true,
         )
       CatalogSyncStatus.SyncedLive ->
@@ -2220,7 +2220,7 @@ private fun ManualUpdateResultDialog(
         title = { Text("Update available") },
         text = {
           Text(
-            "Version ${state.info.latestVersionCode} of GharBazar is available. Tap Update to open the download page in your browser, or Later to dismiss."
+            "Version ${state.info.latestVersionCode} of Zango is available. Tap Update to open the download page in your browser, or Later to dismiss."
           )
         },
         confirmButton = {
@@ -2255,7 +2255,7 @@ private fun ManualUpdateResultDialog(
         },
         title = { Text("App is up to date") },
         text = {
-          Text("You are running the latest version of GharBazar.")
+          Text("You are running the latest version of Zango.")
         },
         confirmButton = {
           Button(

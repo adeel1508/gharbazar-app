@@ -1068,7 +1068,7 @@ private fun LoadingProductsState() {
     ) {
       CircularProgressIndicator(modifier = Modifier.size(36.dp))
       Text(
-        text = "Loading GharBazar store…",
+        text = "Loading Zango store…",
         style = MaterialTheme.typography.titleMedium,
         textAlign = TextAlign.Center,
       )

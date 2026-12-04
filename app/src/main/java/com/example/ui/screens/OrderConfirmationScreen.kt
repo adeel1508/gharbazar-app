@@ -151,7 +151,7 @@ fun OrderConfirmationScreen(
             ) {
               CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
               Text(
-                text = "Sending order to GharBazar…",
+                text = "Sending order to Zango…",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
@@ -176,7 +176,7 @@ fun OrderConfirmationScreen(
                 modifier = Modifier.size(18.dp),
               )
               Text(
-                text = "Order synced to GharBazar.",
+                text = "Order synced to Zango.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onTertiaryContainer,
                 fontWeight = FontWeight.Medium,

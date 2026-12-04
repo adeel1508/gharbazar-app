@@ -384,7 +384,7 @@ private fun CustomerAuthForm(
             if (isSignUpMode) {
               "Already have an account?"
             } else {
-              "New to GharBazar?"
+              "New to Zango?"
             },
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,

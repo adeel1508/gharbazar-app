@@ -1,27 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Launcher icon foreground: white bold "G" (GharBazar) with a small
-     house-roof chevron above it (Ghar = home), on the brand gradient
+<!-- Launcher icon foreground: bold white "Z" (Zango) on the brand gradient
      background (ic_launcher_background.xml, #48AFFF -> #1B7FD4).
      Vector drawable, 108x108 viewport; all artwork stays inside the
      66dp adaptive-icon safe zone (circle r=33 around 54,54), so no
-     launcher mask crops it. -->
+     launcher mask crops it. Same stroke style as the previous "G" mark
+     (strokeWidth 11, round caps/joins). The house-roof chevron is gone:
+     it stood for "Ghar" (home), which Zango does not mean. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- house roof -->
-    <path
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="7"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M34,37 L54,24 L74,37" />
-    <!-- G: near-full circle arc + horizontal bar -->
+    <!-- Z: top bar, diagonal, bottom bar -->
     <path
         android:strokeColor="#FFFFFF"
         android:strokeWidth="11"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:pathData="M67.4,47.6 A19,19 0 1,0 67.4,74.4 L67.4,61 L54,61" />
+        android:pathData="M38,38 L70,38 L38,70 L70,70" />
 </vector>
