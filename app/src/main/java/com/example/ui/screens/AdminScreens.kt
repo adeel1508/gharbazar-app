@@ -129,6 +129,11 @@ private enum class AdminDashboardTab(val label: String) {
   ORDERS("Orders"),
 }
 
+// Max photos selectable in one gallery pick in the product editor.
+// Each picked photo uploads to Cloudinary separately; the dialog's
+// per-photo rows show progress and let a failed one retry/remove.
+private const val MAX_PHOTOS_PER_PICK = 10
+
 @Composable
 fun AdminRouteScreen(
   uiState: StoreUiState,
@@ -1732,13 +1737,15 @@ private fun AdminProductEditorDialog(
   }
   var errorText by remember { mutableStateOf<String?>(null) }
 
+  // One gallery pick can select up to 10 photos; each starts its own
+  // Cloudinary upload straight away (first uploaded URL becomes cover).
   val photoPickerLauncher =
     rememberLauncherForActivityResult(
-      contract = ActivityResultContracts.PickVisualMedia(),
-      onResult = { uri ->
-        if (uri != null) {
+      contract = ActivityResultContracts.PickMultipleVisualMedia(MAX_PHOTOS_PER_PICK),
+      onResult = { uris ->
+        if (uris.isNotEmpty()) {
           errorText = null
-          onStartPickedPhotoUpload(uri.toString())
+          uris.forEach { uri -> onStartPickedPhotoUpload(uri.toString()) }
         }
       },
     )
@@ -1931,7 +1938,7 @@ private fun AdminProductEditorDialog(
             modifier = Modifier.size(18.dp),
           )
           Spacer(modifier = Modifier.width(8.dp))
-          Text("Choose Photo from Gallery")
+          Text("Choose Photos from Gallery")
         }
 
         if (pickedPhotos.isNotEmpty()) {

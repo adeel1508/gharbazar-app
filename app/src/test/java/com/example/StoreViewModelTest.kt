@@ -349,6 +349,153 @@ class StoreViewModelTest {
   }
 
   @Test
+  fun pickedPhotoUpload_failureKeepsAlreadyUploadedUrls_andRetrySucceeds() {
+    val (repo, cloudProducts) = createTestProductRepository()
+    // Flaky uploader: the second photo fails on its first attempt, then
+    // succeeds on retry. A failed upload must never drop the URLs that
+    // already uploaded fine.
+    val failedOnce = mutableSetOf<String>()
+    val vm =
+      StoreViewModel(
+        repository = repo,
+        imageUploadService =
+          object : ImageUploadService {
+            override suspend fun uploadGalleryUri(localUriString: String): Result<String> {
+              val fileName = localUriString.substringAfterLast('/')
+              return if (fileName == "flaky.jpg" && failedOnce.add(localUriString)) {
+                Result.failure(IllegalStateException("Network hiccup"))
+              } else {
+                Result.success(
+                  "https://res.cloudinary.com/mlfzivam/image/upload/v123/$fileName"
+                )
+              }
+            }
+          },
+        ioDispatcher = UnconfinedTestDispatcher(),
+      )
+
+    vm.startPickedPhotoUpload("content://media/external/images/media/good.jpg")
+    vm.startPickedPhotoUpload("content://media/external/images/media/flaky.jpg")
+
+    val picked = vm.uiState.value.pickedPhotos
+    assertEquals(2, picked.size)
+    assertTrue(picked[0].status is PickedPhotoStatus.Uploaded)
+    assertTrue(picked[1].status is PickedPhotoStatus.Failed)
+    // The good upload's URL survives the other photo's failure.
+    val uploadedUrlsAfterFailure =
+      picked.mapNotNull { (it.status as? PickedPhotoStatus.Uploaded)?.secureUrl }
+    assertEquals(
+      listOf("https://res.cloudinary.com/mlfzivam/image/upload/v123/good.jpg"),
+      uploadedUrlsAfterFailure,
+    )
+
+    vm.retryPickedPhotoUpload(picked[1].id)
+    val retried = vm.uiState.value.pickedPhotos
+    assertTrue(retried[1].status is PickedPhotoStatus.Uploaded)
+
+    val uploadedUrls =
+      retried.mapNotNull { (it.status as? PickedPhotoStatus.Uploaded)?.secureUrl }
+    vm.saveAdminProduct(
+      editingProductId = null,
+      name = "Two Photo Blanket",
+      pricePkr = 4500,
+      category = "Blankets",
+      fabric = "Fleece",
+      size = "Double Bed",
+      description = "Two photos, one retried",
+      imageKey = "blanket_plain_blue",
+      typedImageUrls =
+        listOf("https://res.cloudinary.com/mlfzivam/image/upload/v123/typed.jpg"),
+      uploadedImageUrls = uploadedUrls,
+      inStock = true,
+      stockQuantity = 15,
+    )
+
+    val saved = cloudProducts.upsertedProducts.last()
+    assertEquals(
+      listOf(
+        "https://res.cloudinary.com/mlfzivam/image/upload/v123/good.jpg",
+        "https://res.cloudinary.com/mlfzivam/image/upload/v123/flaky.jpg",
+        "https://res.cloudinary.com/mlfzivam/image/upload/v123/typed.jpg",
+      ),
+      saved.imageUris,
+    )
+    // First uploaded URL is the cover photo.
+    assertEquals(
+      "https://res.cloudinary.com/mlfzivam/image/upload/v123/good.jpg",
+      saved.imageUri,
+    )
+  }
+
+  @Test
+  fun initPickedPhotosForProduct_failureKeepsExistingProductUrls() {
+    val (repo, cloudProducts) = createTestProductRepository()
+    val vm =
+      StoreViewModel(
+        repository = repo,
+        imageUploadService =
+          object : ImageUploadService {
+            override suspend fun uploadGalleryUri(localUriString: String): Result<String> {
+              return Result.failure(IllegalStateException("Upload unavailable"))
+            }
+          },
+        ioDispatcher = UnconfinedTestDispatcher(),
+      )
+
+    val existing =
+      ProductCatalog.products.first().copy(
+        imageUris =
+          listOf(
+            "https://res.cloudinary.com/mlfzivam/image/upload/v123/existing1.jpg",
+            "https://res.cloudinary.com/mlfzivam/image/upload/v123/existing2.jpg",
+          ),
+        imageUri = "https://res.cloudinary.com/mlfzivam/image/upload/v123/existing1.jpg",
+      )
+    vm.initPickedPhotosForProduct(existing)
+    vm.startPickedPhotoUpload("content://media/external/images/media/new.jpg")
+
+    val picked = vm.uiState.value.pickedPhotos
+    assertEquals(3, picked.size)
+    assertTrue(picked[0].status is PickedPhotoStatus.Uploaded)
+    assertTrue(picked[1].status is PickedPhotoStatus.Uploaded)
+    assertTrue(picked[2].status is PickedPhotoStatus.Failed)
+    // The failed new pick leaves the product's existing URLs untouched.
+    val keptUrls =
+      picked.mapNotNull { (it.status as? PickedPhotoStatus.Uploaded)?.secureUrl }
+    assertEquals(
+      listOf(
+        "https://res.cloudinary.com/mlfzivam/image/upload/v123/existing1.jpg",
+        "https://res.cloudinary.com/mlfzivam/image/upload/v123/existing2.jpg",
+      ),
+      keptUrls,
+    )
+
+    // Removing the failed pick, the product still saves with its old photos.
+    vm.removePickedPhoto(picked[2].id)
+    val remainingUrls =
+      vm.uiState.value.pickedPhotos
+        .mapNotNull { (it.status as? PickedPhotoStatus.Uploaded)?.secureUrl }
+    vm.saveAdminProduct(
+      editingProductId = existing.id,
+      name = existing.name,
+      pricePkr = existing.pricePkr,
+      category = existing.category,
+      fabric = existing.fabric,
+      size = existing.size,
+      description = existing.description,
+      imageKey = existing.imageKey,
+      typedImageUrls = emptyList(),
+      uploadedImageUrls = remainingUrls,
+      inStock = true,
+      stockQuantity = existing.stockQuantity,
+    )
+
+    val saved = cloudProducts.upsertedProducts.last()
+    assertEquals(keptUrls, saved.imageUris)
+    assertEquals(keptUrls.first(), saved.imageUri)
+  }
+
+  @Test
   fun adminSaveProduct_withOriginalPrice_computesDiscountFromPrices() {
     val (repo, cloudProducts) = createTestProductRepository()
     val vm =
