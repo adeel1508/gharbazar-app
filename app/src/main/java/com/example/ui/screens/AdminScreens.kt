@@ -123,8 +123,6 @@ import com.example.viewmodel.PickedPhotoItem
 import com.example.viewmodel.PickedPhotoStatus
 import com.example.viewmodel.StoreUiState
 
-private const val DEFAULT_ADMIN_EMAIL = "adeel.arif0786@gmail.com"
-
 private enum class AdminDashboardTab(val label: String) {
   PRODUCTS("Products"),
   ORDERS("Orders"),
@@ -260,7 +258,7 @@ private fun AdminCloudSignInScreen(
   onBack: () -> Unit,
   onSignIn: (email: String, password: String) -> Unit,
 ) {
-  var email by remember { mutableStateOf(DEFAULT_ADMIN_EMAIL) }
+  var email by remember { mutableStateOf("") }
   var password by remember { mutableStateOf("") }
   var showPassword by remember { mutableStateOf(false) }
   var localError by remember { mutableStateOf<String?>(null) }
