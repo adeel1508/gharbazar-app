@@ -94,6 +94,19 @@ fun sanitizeProductForCloudSave(product: Product): Product {
 /** Store-wide default discount shown when a product has no own `discountPct`. */
 const val DEFAULT_DISCOUNT_PCT = 25
 
+/**
+ * Discount % computed from a sale price and a real original price, e.g.
+ * sale 2000 / original 4000 -> 50. Returns 0 when there is no real
+ * discount (sale <= 0 or original <= sale). Clamped to 0–90, like the
+ * legacy `discountPct` range.
+ */
+fun discountPctFromPrices(salePkr: Int, originalPkr: Int): Int {
+  if (salePkr <= 0 || originalPkr <= salePkr) return 0
+  return Math.round((1.0 - salePkr.toDouble() / originalPkr.toDouble()) * 100.0)
+    .toInt()
+    .coerceIn(0, 90)
+}
+
 data class Product(
   val id: String,
   val name: String,
@@ -118,6 +131,14 @@ data class Product(
    */
   val discountPct: Int? = null,
   /**
+   * The real original price (Firestore `originalPricePkr`), entered by the
+   * admin next to the discounted sale price. Null means "no original price
+   * set" — the display then falls back to `discountPct` (or the 25% store
+   * default) and derives the struck-through price from it. The sale price
+   * (`pricePkr`) never changes.
+   */
+  val originalPricePkr: Int? = null,
+  /**
    * Last-update time in epoch millis (Firestore `updatedAt`, or the
    * `prod_<millis>` document id when `updatedAt` is absent). 0 when unknown.
    * Used to rank the daily hero banner's newest products.
@@ -127,24 +148,39 @@ data class Product(
   val isAvailable: Boolean
     get() = inStock && stockQuantity > 0
 
-  /** Effective discount: the product's own `discountPct`, or the 25% default. */
+  /**
+   * Effective discount: when a real original price is stored and it is
+   * higher than the sale price, the % is computed from the two prices;
+   * otherwise the product's own `discountPct`, or the 25% default.
+   */
   val effectiveDiscountPct: Int
-    get() = discountPct?.coerceIn(0, 90) ?: DEFAULT_DISCOUNT_PCT
+    get() =
+      if (originalPricePkr != null && originalPricePkr > pricePkr) {
+        discountPctFromPrices(pricePkr, originalPricePkr)
+      } else {
+        discountPct?.coerceIn(0, 90) ?: DEFAULT_DISCOUNT_PCT
+      }
 
   /** Badge text, e.g. "25% OFF" / "50% OFF". Hidden by callers when 0%. */
   val discountLabel: String
     get() = "$effectiveDiscountPct% OFF"
 
   /**
-   * Display-only original price: sale price shown as [effectiveDiscountPct]%
-   * OFF, so the struck-through original is price / (1 - pct/100). Firestore
+   * Display-only original price: the stored original when present and
+   * higher than the sale price, otherwise the sale price shown as
+   * [effectiveDiscountPct]% OFF, i.e. price / (1 - pct/100). Firestore
    * `pricePkr` is never changed — cart and checkout totals still use it.
    * With the default 25% this is price / 0.75, exactly as before.
    */
-  val originalPricePkr: Int
+  val displayOriginalPricePkr: Int
     get() =
-      if (effectiveDiscountPct <= 0) pricePkr
-      else Math.round(pricePkr / (1.0 - effectiveDiscountPct / 100.0)).toInt()
+      if (effectiveDiscountPct <= 0) {
+        pricePkr
+      } else if (originalPricePkr != null && originalPricePkr > pricePkr) {
+        originalPricePkr
+      } else {
+        Math.round(pricePkr / (1.0 - effectiveDiscountPct / 100.0)).toInt()
+      }
 
   val galleryImageUrls: List<String>
     get() = resolveGalleryImageUrls(imageUris, imageUri)
@@ -255,4 +291,26 @@ fun formatOrderTimeForDisplay(timestampIso: String?, timestampMillis: Long): Str
 fun formatPkr(amount: Int): String {
   val formatter = NumberFormat.getIntegerInstance(Locale.US)
   return "Rs ${formatter.format(amount)}"
+}
+
+/**
+ * Picks up to [count] recommended products for a product-detail screen:
+ * same-category products first (categories compared normalized), then other
+ * categories to fill up. The current product is never included. Only
+ * products from the live list passed in are ever returned — no fallback
+ * catalogue, so deleted products never appear.
+ */
+fun selectRecommendedProducts(
+  products: List<Product>,
+  current: Product,
+  count: Int = 8,
+): List<Product> {
+  if (count <= 0) return emptyList()
+  val others = products.filter { it.id != current.id }
+  val currentCategory = ProductCategories.normalize(current.category)
+  val sameCategory =
+    others.filter { ProductCategories.normalize(it.category) == currentCategory }
+  val otherCategory =
+    others.filter { ProductCategories.normalize(it.category) != currentCategory }
+  return (sameCategory + otherCategory).take(count)
 }

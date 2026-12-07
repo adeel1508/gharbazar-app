@@ -617,12 +617,14 @@ private fun HeroSlider(
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
               )
-              Text(
-                text = formatPkr(product.originalPricePkr),
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.75f),
-                textDecoration = TextDecoration.LineThrough,
-              )
+              if (product.displayOriginalPricePkr > product.pricePkr) {
+                Text(
+                  text = formatPkr(product.displayOriginalPricePkr),
+                  style = MaterialTheme.typography.bodySmall,
+                  color = Color.White.copy(alpha = 0.75f),
+                  textDecoration = TextDecoration.LineThrough,
+                )
+              }
             }
           }
         }
@@ -941,7 +943,7 @@ private fun ProductGridCard(
         }
         DiscountPriceRow(
           salePricePkr = product.pricePkr,
-          originalPricePkr = product.originalPricePkr,
+          originalPricePkr = product.displayOriginalPricePkr,
           saleStyle = MaterialTheme.typography.titleMedium,
           discountPct = product.effectiveDiscountPct,
         )

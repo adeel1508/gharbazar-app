@@ -52,6 +52,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.R
+import com.example.model.selectRecommendedProducts
 import com.example.ui.screens.AdminRouteScreen
 import com.example.ui.screens.CartScreen
 import com.example.ui.screens.CheckoutScreen
@@ -290,6 +291,15 @@ fun GharBazarApp() {
               },
               reviewSummary = uiState.reviewSummaries[productId],
               reviews = uiState.reviewsByProduct[productId].orEmpty(),
+              recommendedProducts =
+                if (product != null) {
+                  selectRecommendedProducts(uiState.allProducts, product)
+                } else {
+                  emptyList()
+                },
+              onRecommendedProductClick = { recommended ->
+                navController.navigate(StoreRoutes.productDetail(recommended.id))
+              },
             )
           }
 

@@ -75,6 +75,7 @@ import com.example.model.formatOrderTimeForDisplay
 import com.example.model.formatPkr
 import com.example.ui.components.CachedProductImage
 import com.example.ui.components.CodTrustBadge
+import com.example.ui.components.DiscountPriceRow
 import com.example.ui.components.QuantityStepper
 import com.example.ui.components.RatingSummaryRow
 import kotlinx.coroutines.launch
@@ -90,6 +91,8 @@ fun ProductDetailScreen(
   onBuyNowCod: (Product, Int) -> Unit,
   reviewSummary: ReviewSummary? = null,
   reviews: List<Review> = emptyList(),
+  recommendedProducts: List<Product> = emptyList(),
+  onRecommendedProductClick: (Product) -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   var selectedQuantity by remember(product?.id) { mutableIntStateOf(1) }
@@ -271,6 +274,8 @@ fun ProductDetailScreen(
             product = product,
             reviewSummary = reviewSummary,
             reviews = reviews,
+            recommendedProducts = recommendedProducts,
+            onRecommendedProductClick = onRecommendedProductClick,
             modifier = Modifier.weight(1.1f),
           )
         }
@@ -287,6 +292,8 @@ fun ProductDetailScreen(
             product = product,
             reviewSummary = reviewSummary,
             reviews = reviews,
+            recommendedProducts = recommendedProducts,
+            onRecommendedProductClick = onRecommendedProductClick,
             modifier = Modifier.fillMaxWidth(),
           )
           Spacer(modifier = Modifier.height(12.dp))
@@ -420,6 +427,8 @@ private fun ProductDetailInfoColumn(
   product: Product,
   reviewSummary: ReviewSummary? = null,
   reviews: List<Review> = emptyList(),
+  recommendedProducts: List<Product> = emptyList(),
+  onRecommendedProductClick: (Product) -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   Column(
@@ -464,9 +473,9 @@ private fun ProductDetailInfoColumn(
       )
       // Display-only discount: struck-through original price + green badge
       // with the product's own "% OFF" (default 25%). Sale price unchanged.
-      if (product.originalPricePkr > product.pricePkr) {
+      if (product.displayOriginalPricePkr > product.pricePkr) {
         Text(
-          text = formatPkr(product.originalPricePkr),
+          text = formatPkr(product.displayOriginalPricePkr),
           style = MaterialTheme.typography.titleMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           textDecoration = TextDecoration.LineThrough,
@@ -685,6 +694,124 @@ private fun ProductDetailInfoColumn(
             ReviewItem(review = review)
           }
         }
+      }
+    }
+
+    // Recommended products — same category first, then others to fill up.
+    // Hidden when there are no other products. Tap opens that product.
+    if (recommendedProducts.isNotEmpty()) {
+      RecommendedProductsSection(
+        products = recommendedProducts,
+        onProductClick = onRecommendedProductClick,
+      )
+    }
+  }
+}
+
+@Composable
+private fun RecommendedProductsSection(
+  products: List<Product>,
+  onProductClick: (Product) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Column(
+    modifier = modifier.fillMaxWidth(),
+    verticalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    Text(
+      text = "Recommended Products",
+      style = MaterialTheme.typography.titleLarge,
+      fontWeight = FontWeight.Bold,
+      color = MaterialTheme.colorScheme.onSurface,
+      modifier = Modifier.testTag("recommended_products_title"),
+    )
+    // Two-column grid, same card style as the home grid. Chunked rows
+    // (not LazyVerticalGrid) so it scrolls with the detail page.
+    products.chunked(2).forEach { rowProducts ->
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        rowProducts.forEach { recommended ->
+          RecommendedProductCard(
+            product = recommended,
+            onClick = { onProductClick(recommended) },
+            modifier = Modifier.weight(1f),
+          )
+        }
+        // Keep the last row's cards the same width when the count is odd.
+        if (rowProducts.size == 1) {
+          Spacer(modifier = Modifier.weight(1f))
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun RecommendedProductCard(
+  product: Product,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Card(
+    modifier =
+      modifier
+        .clip(MaterialTheme.shapes.medium)
+        .clickable(onClick = onClick)
+        .testTag("recommended_card_${product.id}"),
+    colors =
+      CardDefaults.cardColors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+      ),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    shape = MaterialTheme.shapes.medium,
+  ) {
+    Column {
+      Box(modifier = Modifier.fillMaxWidth().aspectRatio(4f / 3f)) {
+        CachedProductImage(
+          imageRes = product.imageRes,
+          imageUri = product.coverImageUrl,
+          contentDescription = product.name,
+          cacheKey = product.id,
+          modifier = Modifier.fillMaxSize(),
+          contentScale = ContentScale.Crop,
+        )
+        if (!product.isAvailable) {
+          Surface(
+            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.95f),
+            shape = CircleShape,
+          ) {
+            Text(
+              text = "Out of Stock",
+              style = MaterialTheme.typography.labelSmall,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.onErrorContainer,
+              modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+            )
+          }
+        }
+      }
+      Column(
+        modifier = Modifier.padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+      ) {
+        Text(
+          text = product.name,
+          style = MaterialTheme.typography.titleSmall,
+          color = MaterialTheme.colorScheme.onSurface,
+          maxLines = 2,
+          minLines = 2,
+          overflow = TextOverflow.Ellipsis,
+        )
+        DiscountPriceRow(
+          salePricePkr = product.pricePkr,
+          originalPricePkr = product.displayOriginalPricePkr,
+          saleStyle = MaterialTheme.typography.titleMedium,
+          discountPct = product.effectiveDiscountPct,
+        )
       }
     }
   }

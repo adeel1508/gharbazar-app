@@ -37,7 +37,7 @@ import com.example.data.SharedPreferencesCartStore
 import com.example.model.CartItem
 import com.example.model.CheckoutFormState
 import com.example.model.ConfirmedOrder
-import com.example.model.DEFAULT_DISCOUNT_PCT
+import com.example.model.discountPctFromPrices
 import com.example.model.OrderStatus
 import com.example.model.Product
 import com.example.model.ProductCategories
@@ -990,7 +990,7 @@ class StoreViewModel(
     uploadedImageUrls: List<String>,
     inStock: Boolean,
     stockQuantity: Int,
-    discountPct: Int = DEFAULT_DISCOUNT_PCT,
+    originalPricePkr: Int? = null,
     onResult: (Result<Unit>) -> Unit = {},
   ) {
     val normalizedCategory = ProductCategories.normalize(category)
@@ -1021,6 +1021,17 @@ class StoreViewModel(
         .joinToString(" • ")
         .ifBlank { normalizedCategory }
 
+    // Sale price + real original price model: the discount % is computed
+    // from the two prices (0 when the original is absent or not higher
+    // than the sale price). The sale price is untouched — only the badge
+    // and struck-through original derive from it. Written to Firestore
+    // as `originalPricePkr` + the computed `discountPct`.
+    val resolvedOriginal = originalPricePkr?.takeIf { it > 0 }
+    val resolvedDiscount =
+      resolvedOriginal?.let {
+        if (it > pricePkr) discountPctFromPrices(pricePkr, it) else 0
+      }
+
     val product =
       sanitizeProductForCloudSave(
         Product(
@@ -1039,10 +1050,8 @@ class StoreViewModel(
           imageUris = combinedImageUrls,
           inStock = inStock,
           stockQuantity = cleanQty,
-          // Display-only discount (default 25, 0–90); the sale price is
-          // untouched — only the badge and struck-through original derive
-          // from it. Written to Firestore as `discountPct`.
-          discountPct = discountPct.coerceIn(0, 90),
+          originalPricePkr = resolvedOriginal,
+          discountPct = resolvedDiscount,
         )
       )
 

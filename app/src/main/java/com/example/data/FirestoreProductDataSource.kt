@@ -169,6 +169,11 @@ class FirestoreProductDataSource(
       // Display-only discount (0–90); null means the 25% store default.
       val discountPct = safeInt("discountPct")?.coerceIn(0, 90)
 
+      // Real original price entered by the admin (sale price + original
+      // price model); only a positive value is kept. Null means "not set"
+      // — display falls back to `discountPct` / the 25% default.
+      val originalPricePkr = safeInt("originalPricePkr")?.takeIf { it > 0 }
+
       // Newest-first signal: the `updatedAt` timestamp when present, else
       // the `prod_<millis>` document id the website's add scripts use, else 0.
       val updatedAtMillis =
@@ -208,6 +213,7 @@ class FirestoreProductDataSource(
         inStock = inStock,
         stockQuantity = stockQuantity,
         discountPct = discountPct,
+        originalPricePkr = originalPricePkr,
         updatedAtMillis = updatedAtMillis,
       )
     }.onFailure { err ->
@@ -266,6 +272,7 @@ class FirestoreProductDataSource(
           "updatedAt" to FieldValue.serverTimestamp(),
         )
       sanitized.discountPct?.let { pct -> map["discountPct"] = pct }
+      sanitized.originalPricePkr?.let { original -> map["originalPricePkr"] = original }
       sanitized.coverImageUrl?.let { cover ->
         map["imageUri"] = cover
       }

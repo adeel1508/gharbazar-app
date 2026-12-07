@@ -349,6 +349,70 @@ class StoreViewModelTest {
   }
 
   @Test
+  fun adminSaveProduct_withOriginalPrice_computesDiscountFromPrices() {
+    val (repo, cloudProducts) = createTestProductRepository()
+    val vm =
+      StoreViewModel(
+        repository = repo,
+        ioDispatcher = UnconfinedTestDispatcher(),
+      )
+
+    vm.saveAdminProduct(
+      editingProductId = null,
+      name = "Wool Suit",
+      pricePkr = 2000,
+      category = "Men's Suits",
+      fabric = "Wool",
+      size = "4m",
+      description = "Warm wool suit",
+      imageKey = "suit_plain",
+      typedImageUrls = emptyList(),
+      uploadedImageUrls = emptyList(),
+      inStock = true,
+      stockQuantity = 10,
+      originalPricePkr = 4000,
+    )
+
+    val saved = cloudProducts.upsertedProducts.last()
+    assertEquals(4000, saved.originalPricePkr)
+    assertEquals(50, saved.discountPct)
+    assertEquals(50, saved.effectiveDiscountPct)
+    assertEquals(4000, saved.displayOriginalPricePkr)
+  }
+
+  @Test
+  fun adminSaveProduct_withoutOriginalPrice_keepsNoDiscountStored() {
+    val (repo, cloudProducts) = createTestProductRepository()
+    val vm =
+      StoreViewModel(
+        repository = repo,
+        ioDispatcher = UnconfinedTestDispatcher(),
+      )
+
+    vm.saveAdminProduct(
+      editingProductId = null,
+      name = "Plain Blanket",
+      pricePkr = 1949,
+      category = "Blankets",
+      fabric = "Fleece",
+      size = "Double Bed",
+      description = "Soft blanket",
+      imageKey = "blanket_plain_blue",
+      typedImageUrls = emptyList(),
+      uploadedImageUrls = emptyList(),
+      inStock = true,
+      stockQuantity = 20,
+    )
+
+    val saved = cloudProducts.upsertedProducts.last()
+    assertEquals(null, saved.originalPricePkr)
+    assertEquals(null, saved.discountPct)
+    // Display still falls back to the 25% store default.
+    assertEquals(25, saved.effectiveDiscountPct)
+    assertEquals(2599, saved.displayOriginalPricePkr)
+  }
+
+  @Test
   fun updateCheck_neverRunsOnLaunch_andRunsOnlyOnManualTap() {
     var checkCallCount = 0
     val manualUpdateSource =

@@ -113,6 +113,7 @@ import com.example.model.ConfirmedOrder
 import com.example.model.OrderStatus
 import com.example.model.Product
 import com.example.model.ProductCategories
+import com.example.model.discountPctFromPrices
 import com.example.model.formatOrderTimeForDisplay
 import com.example.model.formatPkr
 import com.example.model.isValidRemoteImageUrl
@@ -154,7 +155,7 @@ fun AdminRouteScreen(
     uploadedImageUrls: List<String>,
     inStock: Boolean,
     stockQuantity: Int,
-    discountPct: Int,
+    originalPricePkr: Int?,
     onResult: (Result<Unit>) -> Unit,
   ) -> Unit,
   onDeleteProduct: (String) -> Unit,
@@ -736,7 +737,7 @@ private fun AdminDashboardScreen(
     uploadedImageUrls: List<String>,
     inStock: Boolean,
     stockQuantity: Int,
-    discountPct: Int,
+    originalPricePkr: Int?,
     onResult: (Result<Unit>) -> Unit,
   ) -> Unit,
   onDeleteProduct: (String) -> Unit,
@@ -1079,7 +1080,7 @@ private fun AdminDashboardScreen(
         uploadedUrls,
         inStock,
         stockQty,
-        discountPct,
+        originalPricePkr,
         onSaveDone ->
         onSaveProduct(
           showEditorForProduct?.id,
@@ -1094,7 +1095,7 @@ private fun AdminDashboardScreen(
           uploadedUrls,
           inStock,
           stockQty,
-          discountPct,
+          originalPricePkr,
         ) { result ->
           if (result.isSuccess) {
             onClearPickedPhotos()
@@ -1697,7 +1698,7 @@ private fun AdminProductEditorDialog(
     uploadedImageUrls: List<String>,
     inStock: Boolean,
     stockQuantity: Int,
-    discountPct: Int,
+    originalPricePkr: Int?,
     onResult: (Result<Unit>) -> Unit,
   ) -> Unit,
 ) {
@@ -1705,10 +1706,11 @@ private fun AdminProductEditorDialog(
   var priceText by remember(initialProduct) {
     mutableStateOf(initialProduct?.pricePkr?.toString().orEmpty())
   }
-  // Display-only discount % (default 25, range 0–90). The sale price never
-  // changes — only the struck-through original and the "% OFF" badge do.
-  var discountText by remember(initialProduct) {
-    mutableStateOf(initialProduct?.discountPct?.toString() ?: "25")
+  // Real original price (optional). Empty means "no original price set":
+  // the 25% store default shows instead. The % OFF badge is computed
+  // from the sale price and this original price, never typed by hand.
+  var originalText by remember(initialProduct) {
+    mutableStateOf(initialProduct?.originalPricePkr?.toString().orEmpty())
   }
   var categoryText by remember(initialProduct) {
     mutableStateOf(initialProduct?.category ?: ProductCategories.BLANKETS)
@@ -1776,7 +1778,7 @@ private fun AdminProductEditorDialog(
             priceText = input.filter { it.isDigit() }
             errorText = null
           },
-          label = { Text("Price (PKR)") },
+          label = { Text("Discounted Price (Rs)") },
           prefix = { Text("Rs ") },
           singleLine = true,
           keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -1784,19 +1786,30 @@ private fun AdminProductEditorDialog(
         )
 
         OutlinedTextField(
-          value = discountText,
+          value = originalText,
           onValueChange = { input ->
-            discountText = input.filter { it.isDigit() }.take(2)
+            originalText = input.filter { it.isDigit() }
             errorText = null
           },
-          label = { Text("Discount % (0–90)") },
-          suffix = { Text("% OFF") },
+          label = { Text("Original Price (Rs)") },
+          prefix = { Text("Rs ") },
           singleLine = true,
           keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-          modifier = Modifier.fillMaxWidth().testTag("admin_product_discount_input"),
+          modifier = Modifier.fillMaxWidth().testTag("admin_product_original_price_input"),
         )
+        // Live preview of what the store will show for these two prices.
+        val previewSale = priceText.toIntOrNull()
+        val previewOriginal = originalText.toIntOrNull()
         Text(
-          text = "Display only — the sale price above never changes. The badge shows this % OFF and the struck-through price is worked out from it.",
+          text =
+            when {
+              previewOriginal == null ->
+                "No original price — the 25% store default will show."
+              previewSale != null && previewOriginal > previewSale ->
+                "${discountPctFromPrices(previewSale, previewOriginal)}% OFF — original ${formatPkr(previewOriginal)}, sale ${formatPkr(previewSale)}"
+              else ->
+                "No discount will show — original price must be higher than the discounted price."
+            },
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -1997,7 +2010,7 @@ private fun AdminProductEditorDialog(
         onClick = {
           val parsedPrice = priceText.toIntOrNull()
           val parsedQty = stockQtyText.toIntOrNull() ?: 0
-          val parsedDiscount = discountText.toIntOrNull()
+          val parsedOriginal = originalText.toIntOrNull()
           val typedLines =
             photoUrlsText
               .lines()
@@ -2016,8 +2029,8 @@ private fun AdminProductEditorDialog(
             name.isBlank() -> errorText = "Product name is required."
             parsedPrice == null || parsedPrice <= 0 ->
               errorText = "Enter a valid price in PKR."
-            parsedDiscount == null || parsedDiscount !in 0..90 ->
-              errorText = "Discount must be a number between 0 and 90."
+            parsedOriginal != null && parsedOriginal <= 0 ->
+              errorText = "Original price must be greater than 0."
             categoryText.isBlank() -> errorText = "Category is required."
             fabric.isBlank() -> errorText = "Fabric detail is required."
             size.isBlank() -> errorText = "Size / cutting detail is required."
@@ -2046,7 +2059,7 @@ private fun AdminProductEditorDialog(
                 uploadedUrls,
                 inStock,
                 parsedQty,
-                parsedDiscount!!,
+                parsedOriginal,
               ) { result ->
                 if (result.isFailure) {
                   errorText =
