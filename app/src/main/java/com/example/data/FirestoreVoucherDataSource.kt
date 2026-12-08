@@ -193,7 +193,7 @@ class FirestoreVoucherDataSource(
         when (val raw = get("createdAt")) {
           is Timestamp -> raw.toDate().time
           is Number -> raw.toLong()
-          is String -> raw.trim().toLongOrNull()
+          is String -> raw.trim().toLongOrNull() ?: 0L
           else -> 0L
         }
       Voucher(
