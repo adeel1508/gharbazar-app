@@ -640,6 +640,16 @@ private fun CustomerAccountHome(
                     "${order.items.sumOf { it.quantity }} item(s) • ${formatPkr(order.totalPkr)}",
                   style = MaterialTheme.typography.bodyMedium,
                 )
+                if (order.discountRs > 0) {
+                  Text(
+                    text =
+                      "Subtotal ${formatPkr(order.effectiveSubtotalPkr)} • Voucher " +
+                        "${order.voucherCode?.takeIf { it.isNotBlank() } ?: "discount"} " +
+                        "−${formatPkr(order.discountRs)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.tertiary,
+                  )
+                }
                 Text(
                   text =
                     order.items.joinToString(", ") { it.product.name },

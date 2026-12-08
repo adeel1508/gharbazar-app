@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -71,6 +72,12 @@ fun OrderConfirmationScreen(
   onRetryOrderSync: () -> Unit,
   onContinueShopping: () -> Unit,
   modifier: Modifier = Modifier,
+  /**
+   * Shown when the order saved but its voucher use could not be recorded
+   * (usedCount increment failed). The order itself is placed; this only
+   * asks the customer to contact support so the voucher isn't reused.
+   */
+  voucherCountWarning: String? = null,
 ) {
   BackHandler(onBack = onContinueShopping)
 
@@ -230,6 +237,38 @@ fun OrderConfirmationScreen(
         }
       }
 
+      // Voucher use could not be recorded (order itself is placed — this
+      // never blocks it). Surface it visibly instead of only logging it,
+      // or a maxUses=1 voucher could be reused forever.
+      if (voucherCountWarning != null) {
+        Card(
+          modifier = Modifier.fillMaxWidth().testTag("voucher_count_warning_card"),
+          colors =
+            CardDefaults.cardColors(
+              containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.75f)
+            ),
+          shape = MaterialTheme.shapes.medium,
+        ) {
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Icon(
+              imageVector = Icons.Filled.WarningAmber,
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.tertiary,
+              modifier = Modifier.size(18.dp),
+            )
+            Text(
+              text = voucherCountWarning,
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onTertiaryContainer,
+            )
+          }
+        }
+      }
+
       if (order != null) {
         Surface(
           modifier = Modifier.fillMaxWidth(),
@@ -328,6 +367,42 @@ fun OrderConfirmationScreen(
               }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            if (order.discountRs > 0) {
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+              ) {
+                Text(
+                  text = "Subtotal",
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                  text = formatPkr(order.effectiveSubtotalPkr),
+                  style = MaterialTheme.typography.bodyMedium,
+                  fontWeight = FontWeight.SemiBold,
+                )
+              }
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+              ) {
+                Text(
+                  text =
+                    "Voucher discount" +
+                      (order.voucherCode?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""),
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = MaterialTheme.colorScheme.tertiary,
+                )
+                Text(
+                  text = "- ${formatPkr(order.discountRs)}",
+                  style = MaterialTheme.typography.bodyMedium,
+                  fontWeight = FontWeight.SemiBold,
+                  color = MaterialTheme.colorScheme.tertiary,
+                )
+              }
+              HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
             Row(
               modifier = Modifier.fillMaxWidth(),
               horizontalArrangement = Arrangement.SpaceBetween,

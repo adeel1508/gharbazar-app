@@ -363,6 +363,7 @@ fun GharBazarApp() {
               order = uiState.lastConfirmedOrder,
               orderSyncState = uiState.orderSyncState,
               onRetryOrderSync = viewModel::retryOrderSync,
+              voucherCountWarning = uiState.voucherCountWarning,
               onContinueShopping = {
                 navController.navigate(StoreRoutes.HOME) {
                   popUpTo(navController.graph.findStartDestination().id) {

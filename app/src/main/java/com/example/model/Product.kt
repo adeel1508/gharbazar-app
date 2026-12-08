@@ -248,7 +248,20 @@ data class ConfirmedOrder(
   val voucherCode: String? = null,
   /** Rupees saved by the voucher (0 when none was used). */
   val discountRs: Int = 0,
-)
+  /**
+   * Product subtotal BEFORE the voucher discount. Written to Firestore
+   * only when a voucher was used (discountRs > 0); 0 means "not recorded"
+   * (orders placed before this field existed, or voucher-less orders).
+   */
+  val subtotalPkr: Int = 0,
+) {
+  /**
+   * Subtotal to display: the recorded one when present, otherwise derived
+   * (total + discount) so older voucher orders still show the breakdown.
+   */
+  val effectiveSubtotalPkr: Int
+    get() = if (subtotalPkr > 0) subtotalPkr else totalPkr + discountRs
+}
 
 fun currentIsoTimestamp(): String = Instant.now().toString()
 

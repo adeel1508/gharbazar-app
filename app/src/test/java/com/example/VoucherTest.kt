@@ -1,9 +1,13 @@
 package com.example
 
+import com.example.data.FirestoreOrderDataSource.Companion.toFirestoreOrderMap
 import com.example.data.OrderRepository
 import com.example.data.ProductCatalog
 import com.example.data.ProductRepository
 import com.example.data.VoucherDataSource
+import com.example.model.CartItem
+import com.example.model.ConfirmedOrder
+import com.example.model.OrderStatus
 import com.example.model.Voucher
 import com.example.model.VoucherCheckResult
 import com.example.model.VoucherDiscountType
@@ -12,6 +16,7 @@ import com.example.model.formatVoucherExpiry
 import com.example.model.normalizeVoucherCode
 import com.example.model.parseVoucherExpiryDate
 import com.example.model.validateVoucher
+import com.example.viewmodel.OrderSyncState
 import com.example.viewmodel.StoreViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +27,8 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -141,6 +148,8 @@ class VoucherTest {
   ) : VoucherDataSource {
     override val isConfigured: Boolean = true
     val incrementCalls = mutableListOf<String>()
+    /** When true, every increment fails (simulates a rules denial). */
+    var failIncrement: Boolean = false
 
     override suspend fun fetchVoucher(code: String): Result<Voucher?> =
       Result.success(vouchers[normalizeVoucherCode(code)])
@@ -165,8 +174,23 @@ class VoucherTest {
     }
 
     override suspend fun incrementUsedCount(code: String, nowMillis: Long): Result<Unit> {
+      if (failIncrement) {
+        return Result.failure(IllegalStateException("PERMISSION_DENIED (simulated)"))
+      }
       val key = normalizeVoucherCode(code)
       val existing = vouchers[key] ?: return Result.failure(IllegalStateException("not found"))
+      // Mirrors FirestoreVoucherDataSource's transaction checks.
+      if (!existing.active) {
+        return Result.failure(IllegalStateException("Voucher $key is not active."))
+      }
+      val expiresAt = existing.expiresAtMillis
+      if (expiresAt != null && nowMillis > expiresAt) {
+        return Result.failure(IllegalStateException("Voucher $key has expired."))
+      }
+      val maxUses = existing.maxUses
+      if (maxUses != null && existing.usedCount >= maxUses) {
+        return Result.failure(IllegalStateException("Voucher $key reached its usage limit."))
+      }
       vouchers[key] = existing.copy(usedCount = existing.usedCount + 1)
       incrementCalls.add(key)
       return Result.success(Unit)
@@ -251,6 +275,13 @@ class VoucherTest {
     assertEquals(5947 - 595, order?.totalPkr)
     assertEquals("WELCOME10", order?.voucherCode)
     assertEquals(595, order?.discountRs)
+    assertEquals(5947, order?.subtotalPkr)
+    // The Firestore payload carries the full voucher breakdown.
+    val payload = order!!.toFirestoreOrderMap()
+    assertEquals(5947, payload["subtotalPkr"])
+    assertEquals("WELCOME10", payload["voucherCode"])
+    assertEquals(595, payload["discountRs"])
+    assertEquals(5947 - 595, payload["totalPkr"])
     // Order placement counts the voucher use exactly once.
     assertEquals(listOf("WELCOME10"), source.incrementCalls)
     assertEquals(1, source.vouchers["WELCOME10"]?.usedCount)
@@ -307,6 +338,141 @@ class VoucherTest {
     assertTrue(vm.placeOrder())
     assertEquals(1, vm.uiState.value.lastConfirmedOrder?.totalPkr)
     assertEquals(1948, vm.uiState.value.lastConfirmedOrder?.discountRs)
+  }
+
+  // --- Order payload: subtotalPkr (voucher bug, Dec 2026) ---
+
+  private fun voucherOrder(
+    discountRs: Int = 595,
+    subtotalPkr: Int = 5947,
+    totalPkr: Int = 5947 - 595,
+  ): ConfirmedOrder {
+    val product = ProductCatalog.products[0]
+    return ConfirmedOrder(
+      orderNumber = "GB-670216",
+      customerName = "Test Customer",
+      phoneNumber = "03001234567",
+      deliveryAddress = "House 1, Street 2",
+      city = "Lahore",
+      items = listOf(CartItem(product = product, quantity = 1)),
+      totalPkr = totalPkr,
+      timestampIso = "2026-12-08T12:00:00Z",
+      timestampMillis = 1775044800000L,
+      status = OrderStatus.PLACED,
+      voucherCode = "WELCOME10",
+      discountRs = discountRs,
+      subtotalPkr = subtotalPkr,
+    )
+  }
+
+  @Test
+  fun orderPayload_withVoucher_carriesSubtotalDiscountAndCode() {
+    val payload = voucherOrder().toFirestoreOrderMap()
+    assertEquals("WELCOME10", payload["voucherCode"])
+    assertEquals(595, payload["discountRs"])
+    assertEquals(5947, payload["subtotalPkr"])
+    assertEquals(5947 - 595, payload["totalPkr"])
+  }
+
+  @Test
+  fun orderPayload_withVoucher_derivesSubtotalWhenNotRecorded() {
+    // Orders built without subtotalPkr (older call sites) still write a
+    // correct subtotal: total + discount.
+    val payload = voucherOrder(subtotalPkr = 0).toFirestoreOrderMap()
+    assertEquals(5947, payload["subtotalPkr"])
+  }
+
+  @Test
+  fun orderPayload_withoutVoucher_hasNoVoucherFields() {
+    val order = voucherOrder().copy(voucherCode = null, discountRs = 0, subtotalPkr = 0)
+    val payload = order.toFirestoreOrderMap()
+    assertFalse(payload.containsKey("voucherCode"))
+    assertFalse(payload.containsKey("discountRs"))
+    assertFalse(payload.containsKey("subtotalPkr"))
+    assertEquals(5947 - 595, payload["totalPkr"])
+  }
+
+  // --- Increment transaction validation (mirrors the real transaction) ---
+
+  @Test
+  fun increment_validation_inactiveExpiredMaxedFailValidIncrements() =
+    kotlinx.coroutines.test.runTest {
+      val now = 1_800_000_000_000L
+      val base =
+        Voucher(code = "DEAL20", discountType = VoucherDiscountType.PERCENT, discountValue = 20)
+      val source =
+        FakeVoucherDataSource(
+          mutableMapOf(
+            "DEAL20" to base,
+            "OFF20" to base.copy(code = "OFF20", active = false),
+            "OLD20" to base.copy(code = "OLD20", expiresAtMillis = now - 1),
+            "MAX20" to base.copy(code = "MAX20", maxUses = 2, usedCount = 2),
+          )
+        )
+      assertTrue(source.incrementUsedCount("OFF20", now).isFailure)
+      assertTrue(source.incrementUsedCount("OLD20", now).isFailure)
+      assertTrue(source.incrementUsedCount("MAX20", now).isFailure)
+      assertEquals(0, source.vouchers["OFF20"]?.usedCount)
+      assertEquals(2, source.vouchers["MAX20"]?.usedCount)
+      assertTrue(source.incrementUsedCount("DEAL20", now).isSuccess)
+      assertEquals(1, source.vouchers["DEAL20"]?.usedCount)
+      assertEquals(listOf("DEAL20"), source.incrementCalls)
+    }
+
+  // --- Increment failure is surfaced, never silent; order still saves ---
+
+  private fun voucherViewModel(failIncrement: Boolean): Pair<StoreViewModel, FakeVoucherDataSource> {
+    val source =
+      FakeVoucherDataSource(
+        mutableMapOf(
+          "WELCOME10" to
+            Voucher(
+              code = "WELCOME10",
+              discountType = VoucherDiscountType.PERCENT,
+              discountValue = 10,
+            )
+        )
+      )
+    source.failIncrement = failIncrement
+    val vm = createViewModel(source)
+    vm.addToCart(ProductCatalog.products[0]) // Rs 1,949
+    vm.updateVoucherCodeInput("WELCOME10")
+    vm.applyVoucher()
+    assertNull(vm.uiState.value.voucherError)
+    vm.updateCustomerName("Test Customer")
+    vm.updatePhoneNumber("03001234567")
+    vm.updateDeliveryAddress("House 1, Street 2")
+    vm.updateCity("Lahore")
+    return vm to source
+  }
+
+  @Test
+  fun checkout_incrementFailure_surfacesWarningAndOrderStillSaves() {
+    val (vm, source) = voucherViewModel(failIncrement = true)
+    assertTrue(vm.placeOrder())
+    // The order itself is placed and synced — only the count failed.
+    assertEquals(OrderSyncState.Saved, vm.uiState.value.orderSyncState)
+    assertEquals(1949 - 195, vm.uiState.value.lastConfirmedOrder?.totalPkr)
+    val warning = vm.uiState.value.voucherCountWarning
+    assertNotNull(warning)
+    assertTrue(warning!!.contains("WELCOME10"))
+    assertEquals(0, source.vouchers["WELCOME10"]?.usedCount)
+    assertTrue(source.incrementCalls.isEmpty())
+  }
+
+  @Test
+  fun checkout_incrementFailure_retryAfterFixCountsOnce() {
+    val (vm, source) = voucherViewModel(failIncrement = true)
+    assertTrue(vm.placeOrder())
+    assertNotNull(vm.uiState.value.voucherCountWarning)
+
+    // Rules fixed (or network back): Retry re-attempts the increment.
+    source.failIncrement = false
+    vm.retryOrderSync()
+    assertNull(vm.uiState.value.voucherCountWarning)
+    assertEquals(OrderSyncState.Saved, vm.uiState.value.orderSyncState)
+    assertEquals(listOf("WELCOME10"), source.incrementCalls)
+    assertEquals(1, source.vouchers["WELCOME10"]?.usedCount)
   }
 
   @Test

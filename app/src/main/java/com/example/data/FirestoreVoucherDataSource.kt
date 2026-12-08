@@ -7,6 +7,9 @@ import com.example.model.VoucherDiscountType
 import com.example.model.normalizeVoucherCode
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.tasks.await
 
 sealed interface AdminVouchersLoadState {
@@ -37,8 +40,10 @@ interface VoucherDataSource {
   /**
    * Atomically +1 `usedCount`, re-checking inside the transaction that the
    * voucher is still active, unexpired and under its usage limit. Fails
-   * (without changing anything) when any check fails — the order itself is
-   * already placed, so callers log the failure and move on.
+   * (without changing anything) when any check fails. One bounded retry
+   * runs on transient failures only; validation and permission failures
+   * are not retried. The order itself is already placed, so callers must
+   * SURFACE a persistent failure to the customer (not just log it).
    */
   suspend fun incrementUsedCount(code: String, nowMillis: Long): Result<Unit>
 }
@@ -49,7 +54,10 @@ interface VoucherDataSource {
  * [FirebaseClient] instance; never seeds, modifies or deletes documents
  * except through the explicit admin actions and the order-time increment.
  * Reads are public per the Firestore rules (parallel website rules change);
- * writes are admin-only, enforced server-side.
+ * writes are admin-only, enforced server-side — except the order-time
+ * `usedCount` +1, which the rules allow as an increment-only update from
+ * any customer (exactly +1, nothing else changed, voucher still active,
+ * unexpired and under its limit).
  */
 class FirestoreVoucherDataSource(
   context: Context,
@@ -146,31 +154,65 @@ class FirestoreVoucherDataSource(
     if (cleanCode.isEmpty()) {
       return Result.failure(IllegalArgumentException("Missing voucher code."))
     }
-    return runCatching {
-      val ref = db.collection(VOUCHERS_COLLECTION).document(cleanCode)
-      db.runTransaction { transaction ->
-          val snapshot = transaction.get(ref)
-          val voucher =
-            snapshot.toVoucherSafely()
-              ?: throw IllegalStateException("Voucher $cleanCode no longer exists.")
-          if (!voucher.active) {
-            throw IllegalStateException("Voucher $cleanCode is not active.")
-          }
-          val expiresAt = voucher.expiresAtMillis
-          if (expiresAt != null && nowMillis > expiresAt) {
-            throw IllegalStateException("Voucher $cleanCode has expired.")
-          }
-          val maxUses = voucher.maxUses
-          if (maxUses != null && voucher.usedCount >= maxUses) {
-            throw IllegalStateException("Voucher $cleanCode reached its usage limit.")
-          }
-          transaction.update(ref, "usedCount", voucher.usedCount + 1)
-          null
-        }
-        .await()
-    }.map { }.onFailure { err ->
-      Log.w(TAG, "incrementUsedCount $cleanCode failed: ${err.message}")
+    val firstAttempt = runCatching { runIncrementTransaction(db, cleanCode, nowMillis) }
+    if (firstAttempt.isSuccess) return Result.success(Unit)
+    val firstError = firstAttempt.exceptionOrNull()
+    // Persistent failures are never retried: the transaction's own
+    // validation (gone / inactive / expired / maxed out) and a rules
+    // permission denial cannot be fixed by trying again.
+    if (firstError is IllegalStateException || isPermissionDenied(firstError)) {
+      Log.w(TAG, "incrementUsedCount $cleanCode failed: ${firstError?.message}")
+      return Result.failure(
+        firstError ?: IllegalStateException("Voucher $cleanCode increment failed.")
+      )
     }
+    // One bounded retry for transient failures (transaction contention,
+    // flaky network). The transaction re-validates active/expiry/limit,
+    // so a retry can never count the same order twice past the limit.
+    delay(INCREMENT_RETRY_DELAY_MS)
+    return runCatching { runIncrementTransaction(db, cleanCode, nowMillis) }
+      .map { }
+      .onFailure { err ->
+        Log.w(TAG, "incrementUsedCount $cleanCode retry failed: ${err.message}")
+      }
+  }
+
+  /**
+   * The increment transaction itself: re-reads the voucher inside the
+   * transaction and +1s `usedCount` only while it is still active,
+   * unexpired and under its usage limit.
+   */
+  private suspend fun runIncrementTransaction(
+    db: FirebaseFirestore,
+    cleanCode: String,
+    nowMillis: Long,
+  ) {
+    val ref = db.collection(VOUCHERS_COLLECTION).document(cleanCode)
+    db.runTransaction { transaction ->
+        val snapshot = transaction.get(ref)
+        val voucher =
+          snapshot.toVoucherSafely()
+            ?: throw IllegalStateException("Voucher $cleanCode no longer exists.")
+        if (!voucher.active) {
+          throw IllegalStateException("Voucher $cleanCode is not active.")
+        }
+        val expiresAt = voucher.expiresAtMillis
+        if (expiresAt != null && nowMillis > expiresAt) {
+          throw IllegalStateException("Voucher $cleanCode has expired.")
+        }
+        val maxUses = voucher.maxUses
+        if (maxUses != null && voucher.usedCount >= maxUses) {
+          throw IllegalStateException("Voucher $cleanCode reached its usage limit.")
+        }
+        transaction.update(ref, "usedCount", voucher.usedCount + 1)
+        null
+      }
+      .await()
+  }
+
+  private fun isPermissionDenied(error: Throwable?): Boolean {
+    return error is FirebaseFirestoreException &&
+      error.code == FirebaseFirestoreException.Code.PERMISSION_DENIED
   }
 
   private fun DocumentSnapshot.toVoucherSafely(): Voucher? {
@@ -232,6 +274,8 @@ class FirestoreVoucherDataSource(
   companion object {
     const val VOUCHERS_COLLECTION = "vouchers"
     private const val TAG = "FirestoreVoucherSource"
+    /** Single bounded retry delay for a transient increment failure. */
+    private const val INCREMENT_RETRY_DELAY_MS = 600L
 
     fun Voucher.toFirestoreMap(): Map<String, Any> {
       val map =

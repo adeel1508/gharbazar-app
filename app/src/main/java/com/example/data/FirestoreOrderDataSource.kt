@@ -129,6 +129,7 @@ class FirestoreOrderDataSource(
       val userId = safeString("userId")?.takeIf { it.isNotBlank() }
       val voucherCode = safeString("voucherCode")?.takeIf { it.isNotBlank() }
       val discountRs = safeInt("discountRs") ?: 0
+      val subtotalPkr = safeInt("subtotalPkr") ?: 0
 
       val rawTimestamp = get("timestamp")
       val rawCreatedAt = get("createdAt")
@@ -176,6 +177,7 @@ class FirestoreOrderDataSource(
         userId = userId,
         voucherCode = voucherCode,
         discountRs = discountRs,
+        subtotalPkr = subtotalPkr,
       )
     }.onFailure { err ->
       Log.w(TAG, "Skipping malformed order document $id: ${err.message}")
@@ -333,6 +335,11 @@ class FirestoreOrderDataSource(
       }
       if (discountRs > 0) {
         map["discountRs"] = discountRs
+        // Pre-discount subtotal, so the order doc alone proves the
+        // discount (website writes the same field). Older callers that
+        // build a ConfirmedOrder without subtotalPkr still get a correct
+        // value: total + discount.
+        map["subtotalPkr"] = if (subtotalPkr > 0) subtotalPkr else totalPkr + discountRs
       }
       if (createdAtValue != null) {
         map["createdAt"] = createdAtValue

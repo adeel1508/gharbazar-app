@@ -1,7 +1,6 @@
 package com.example.viewmodel
 
 import android.content.Context
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -109,6 +108,14 @@ data class StoreUiState(
   val checkoutForm: CheckoutFormState = CheckoutFormState(),
   val lastConfirmedOrder: ConfirmedOrder? = null,
   val orderSyncState: OrderSyncState = OrderSyncState.Idle,
+  /**
+   * Set when the order saved but its voucher use could NOT be recorded
+   * (usedCount increment failed persistently, e.g. rules denied it).
+   * Shown on the confirmation screen — the order itself is already
+   * placed, so this never blocks or fails it. Null once the increment
+   * succeeds (e.g. after a Retry) or a new order is placed.
+   */
+  val voucherCountWarning: String? = null,
   val syncStatus: CatalogSyncStatus = CatalogSyncStatus.Loading,
   // Admin cloud auth (step 1) & local lock (step 2)
   val cloudAdminEmail: String? = null,
@@ -557,6 +564,7 @@ class StoreViewModel(
         userId = signedInCustomer?.uid,
         voucherCode = voucherCode,
         discountRs = effectiveDiscount,
+        subtotalPkr = currentState.cartTotalPkr,
       )
 
     _uiState.update { state ->
@@ -565,6 +573,7 @@ class StoreViewModel(
         checkoutForm = CheckoutFormState(),
         lastConfirmedOrder = confirmedOrder,
         orderSyncState = OrderSyncState.Saving,
+        voucherCountWarning = null,
         appliedVoucher = null,
         voucherCodeInput = "",
         voucherError = null,
@@ -591,20 +600,36 @@ class StoreViewModel(
           runCatching { orderRepository.submitOrder(order) }
             .getOrElse { Result.failure(it) }
         }
-      // Order saved: count the voucher use (+1 via transaction). A failure
-      // here never fails the order — it is already placed; just log it.
+      // Order saved: count the voucher use (+1 via transaction). The order
+      // itself is already placed, so an increment failure never fails it —
+      // but it is NOT silent-only-log any more: the confirmation screen
+      // must show it, otherwise a maxUses=1 voucher could be reused
+      // forever (live bug: usedCount stayed 0 while orders carried the
+      // discount). A failed increment stays retryable: the order number
+      // is only marked counted on success, so Retry re-attempts it.
+      var voucherCountWarning: String? = null
       if (result.isSuccess) {
         val voucherCode = order.voucherCode
         if (!voucherCode.isNullOrBlank() && voucherCountedOrders.add(order.orderNumber)) {
-          withContext(ioDispatcher) {
-            runCatching {
-              voucherDataSource.incrementUsedCount(voucherCode, System.currentTimeMillis())
-            }.onFailure { err ->
-              Log.w(
-                "StoreViewModel",
-                "Voucher $voucherCode usedCount increment failed for ${order.orderNumber}: ${err.message}",
-              )
+          val incrementResult =
+            withContext(ioDispatcher) {
+              // Flatten: incrementUsedCount already returns a Result, so
+              // runCatching alone would wrap it (Result<Result<Unit>>)
+              // and an inner failure would look like success.
+              runCatching {
+                  voucherDataSource.incrementUsedCount(voucherCode, System.currentTimeMillis())
+                }
+                .getOrElse { Result.failure(it) }
             }
+          if (incrementResult.isFailure) {
+            voucherCountedOrders.remove(order.orderNumber)
+            // NOTE: no android.util.Log call here — Log throws
+            // "not mocked" in JVM unit tests and would kill this
+            // coroutine before the state update below. The failure is
+            // surfaced to the user via voucherCountWarning instead.
+            voucherCountWarning =
+              "We couldn't record the use of voucher $voucherCode for this order. " +
+                "Your discount still applies — please contact support so the voucher isn't reused."
           }
         }
       }
@@ -613,6 +638,7 @@ class StoreViewModel(
           state
         } else {
           state.copy(
+            voucherCountWarning = voucherCountWarning,
             orderSyncState =
               if (result.isSuccess) {
                 OrderSyncState.Saved
