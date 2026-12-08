@@ -137,7 +137,7 @@ class VoucherTest {
   // --- ViewModel: apply at checkout + order placement ---
 
   private class FakeVoucherDataSource(
-    private val vouchers: MutableMap<String, Voucher> = mutableMapOf(),
+    val vouchers: MutableMap<String, Voucher> = mutableMapOf(),
   ) : VoucherDataSource {
     override val isConfigured: Boolean = true
     val incrementCalls = mutableListOf<String>()
@@ -189,6 +189,7 @@ class VoucherTest {
   }
 
   private fun createViewModel(voucherSource: VoucherDataSource): StoreViewModel {
+    val cloud = FakeCloudProducts(ProductCatalog.products)
     val repo =
       ProductRepository(
         cloudDataSource = cloud,
