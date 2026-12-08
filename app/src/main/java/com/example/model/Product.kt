@@ -241,6 +241,13 @@ data class ConfirmedOrder(
    * Null for guest orders — guest orders are never linked to an account.
    */
   val userId: String? = null,
+  /**
+   * Voucher code applied at checkout (UPPERCASE, e.g. `WELCOME10`).
+   * Null when no voucher was used.
+   */
+  val voucherCode: String? = null,
+  /** Rupees saved by the voucher (0 when none was used). */
+  val discountRs: Int = 0,
 )
 
 fun currentIsoTimestamp(): String = Instant.now().toString()

@@ -1,12 +1,14 @@
 package com.example.viewmodel
 
 import android.content.Context
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.BuildConfig
 import com.example.data.AdminAuthDataSource
 import com.example.data.AdminOrdersLoadState
+import com.example.data.AdminVouchersLoadState
 import com.example.data.AppUpdateDataSource
 import com.example.data.AppUpdateInfo
 import com.example.data.CartStore
@@ -23,6 +25,7 @@ import com.example.data.FirebaseAdminAuthDataSource
 import com.example.data.FirestoreAppUpdateDataSource
 import com.example.data.FirestoreOrderDataSource
 import com.example.data.FirestoreProductDataSource
+import com.example.data.FirestoreVoucherDataSource
 import com.example.data.ImageUploadService
 import com.example.data.ManualUpdateCheckResult
 import com.example.data.NoOpCartStore
@@ -34,10 +37,16 @@ import com.example.data.ReviewRepository
 import com.example.data.ReviewSummary
 import com.example.data.SavedCartEntry
 import com.example.data.SharedPreferencesCartStore
+import com.example.data.VoucherDataSource
 import com.example.model.CartItem
 import com.example.model.CheckoutFormState
 import com.example.model.ConfirmedOrder
+import com.example.model.Voucher
+import com.example.model.VoucherCheckResult
+import com.example.model.VoucherDiscountType
 import com.example.model.discountPctFromPrices
+import com.example.model.normalizeVoucherCode
+import com.example.model.validateVoucher
 import com.example.model.OrderStatus
 import com.example.model.Product
 import com.example.model.ProductCategories
@@ -126,12 +135,46 @@ data class StoreUiState(
   // empty when none exist or loading failed, never an error state).
   val reviewSummaries: Map<String, ReviewSummary> = emptyMap(),
   val reviewsByProduct: Map<String, List<Review>> = emptyMap(),
+  // Voucher at checkout (one code per order; discount on subtotal only)
+  val voucherCodeInput: String = "",
+  val appliedVoucher: Voucher? = null,
+  val isApplyingVoucher: Boolean = false,
+  val voucherError: String? = null,
+  // Admin voucher management
+  val adminVouchersState: AdminVouchersLoadState = AdminVouchersLoadState.Idle,
+  val isVoucherSaving: Boolean = false,
 ) {
   val cartItemCount: Int
     get() = cartItems.sumOf { it.quantity }
 
   val cartTotalPkr: Int
     get() = cartItems.sumOf { it.lineTotalPkr }
+
+  /**
+   * Discount of the applied voucher, re-validated against the CURRENT
+   * subtotal on every read — so a cart change after applying (min order no
+   * longer met, voucher expired meanwhile) can never leave a stale discount.
+   * 0 when no voucher is applied or it no longer validates.
+   */
+  val voucherDiscountRs: Int
+    get() =
+      appliedVoucher?.let { voucher ->
+        (validateVoucher(voucher, cartTotalPkr) as? VoucherCheckResult.Valid)?.discountRs
+      } ?: 0
+
+  /**
+   * What the customer actually pays. The Firestore guest-order rule
+   * requires totalPkr int >= 1, so even a 100% voucher leaves Rs 1 payable
+   * (and the saved discountRs is reduced by that same rupee).
+   */
+  val payableTotalPkr: Int
+    get() =
+      if (cartItems.isEmpty()) 0
+      else (cartTotalPkr - voucherDiscountRs).coerceAtLeast(1)
+
+  /** Discount actually saved on the order (payable floor of Rs 1 applied). */
+  val effectiveVoucherDiscountRs: Int
+    get() = cartTotalPkr - payableTotalPkr
 
   val cartQuantityByProductId: Map<String, Int>
     get() = cartItems.associate { it.product.id to it.quantity }
@@ -153,6 +196,7 @@ class StoreViewModel(
   private val imageUploadService: ImageUploadService = NoOpImageUploadService,
   private val appUpdateDataSource: AppUpdateDataSource = NoOpAppUpdateDataSource,
   private val reviewRepository: ReviewRepository? = null,
+  private val voucherDataSource: VoucherDataSource = NoOpVoucherDataSource,
   private val currentVersionCode: Int = BuildConfig.VERSION_CODE,
   private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
@@ -170,6 +214,10 @@ class StoreViewModel(
   val uiState: StateFlow<StoreUiState> = _uiState.asStateFlow()
 
   private val usedOrderNumbers = mutableSetOf<String>()
+
+  // Order numbers whose voucher use has already been counted, so a retry
+  // of the same order sync can never +1 the voucher twice.
+  private val voucherCountedOrders = mutableSetOf<String>()
 
   // True once the saved cart has been restored (or the restore was attempted).
   private var cartRestored = false
@@ -485,6 +533,14 @@ class StoreViewModel(
     // userId null — login is never required to order.
     val signedInCustomer =
       runCatching { customerAuthDataSource.currentCustomer() }.getOrNull()
+    // Voucher discount is re-derived from the CURRENT subtotal (never the
+    // stale value from apply time): if the code no longer validates
+    // (cart changed, expired meanwhile) the order simply goes at full
+    // price — a bad code never blocks placing the order.
+    val payableTotal = currentState.payableTotalPkr
+    val effectiveDiscount = currentState.effectiveVoucherDiscountRs
+    val voucherCode =
+      if (effectiveDiscount > 0) currentState.appliedVoucher?.code else null
     val confirmedOrder =
       ConfirmedOrder(
         orderNumber = orderNumber,
@@ -493,12 +549,14 @@ class StoreViewModel(
         deliveryAddress = trimmedAddress,
         city = trimmedCity,
         items = currentState.cartItems,
-        totalPkr = currentState.cartTotalPkr,
+        totalPkr = payableTotal,
         timestampIso = currentIsoTimestamp(),
         timestampMillis = nowMillis,
         status = OrderStatus.PLACED,
         documentId = orderNumber,
         userId = signedInCustomer?.uid,
+        voucherCode = voucherCode,
+        discountRs = effectiveDiscount,
       )
 
     _uiState.update { state ->
@@ -507,6 +565,9 @@ class StoreViewModel(
         checkoutForm = CheckoutFormState(),
         lastConfirmedOrder = confirmedOrder,
         orderSyncState = OrderSyncState.Saving,
+        appliedVoucher = null,
+        voucherCodeInput = "",
+        voucherError = null,
       )
     }
     // The order is placed: the saved cart goes away with the live one.
@@ -530,6 +591,23 @@ class StoreViewModel(
           runCatching { orderRepository.submitOrder(order) }
             .getOrElse { Result.failure(it) }
         }
+      // Order saved: count the voucher use (+1 via transaction). A failure
+      // here never fails the order — it is already placed; just log it.
+      if (result.isSuccess) {
+        val voucherCode = order.voucherCode
+        if (!voucherCode.isNullOrBlank() && voucherCountedOrders.add(order.orderNumber)) {
+          withContext(ioDispatcher) {
+            runCatching {
+              voucherDataSource.incrementUsedCount(voucherCode, System.currentTimeMillis())
+            }.onFailure { err ->
+              Log.w(
+                "StoreViewModel",
+                "Voucher $voucherCode usedCount increment failed for ${order.orderNumber}: ${err.message}",
+              )
+            }
+          }
+        }
+      }
       _uiState.update { state ->
         if (state.lastConfirmedOrder?.orderNumber != order.orderNumber) {
           state
@@ -547,6 +625,221 @@ class StoreViewModel(
           )
         }
       }
+    }
+  }
+
+  // --- Voucher at Checkout (one code per order, discount on subtotal only) ---
+
+  fun updateVoucherCodeInput(code: String) {
+    _uiState.update { state ->
+      state.copy(voucherCodeInput = code, voucherError = null)
+    }
+  }
+
+  /**
+   * Applies the typed code: fetches the voucher (public read) and validates
+   * it against the current subtotal. A missing/invalid/expired code only
+   * shows an error — the order can still be placed at full price.
+   */
+  fun applyVoucher() {
+    val currentState = _uiState.value
+    val code = normalizeVoucherCode(currentState.voucherCodeInput)
+    if (code.isEmpty()) {
+      _uiState.update { it.copy(voucherError = "Please enter a voucher code.") }
+      return
+    }
+    if (currentState.cartItems.isEmpty() || currentState.isApplyingVoucher) return
+    _uiState.update { it.copy(isApplyingVoucher = true, voucherError = null) }
+    viewModelScope.launch {
+      val result =
+        withContext(ioDispatcher) {
+          runCatching { voucherDataSource.fetchVoucher(code) }
+            .getOrElse { Result.failure(it) }
+        }
+      _uiState.update { state ->
+        result.fold(
+          onSuccess = { voucher ->
+            when {
+              voucher == null ->
+                state.copy(
+                  isApplyingVoucher = false,
+                  voucherError = "Voucher code not found. Check the code and try again.",
+                )
+              else ->
+                when (val check = validateVoucher(voucher, state.cartTotalPkr)) {
+                  is VoucherCheckResult.Valid ->
+                    state.copy(
+                      isApplyingVoucher = false,
+                      appliedVoucher = voucher,
+                      voucherCodeInput = voucher.code,
+                      voucherError = null,
+                    )
+                  is VoucherCheckResult.Invalid ->
+                    state.copy(isApplyingVoucher = false, voucherError = check.message)
+                }
+            }
+          },
+          onFailure = { error ->
+            state.copy(
+              isApplyingVoucher = false,
+              voucherError =
+                error.localizedMessage?.takeIf { it.isNotBlank() }
+                  ?: "Could not check the voucher. Try again.",
+            )
+          },
+        )
+      }
+    }
+  }
+
+  fun removeVoucher() {
+    _uiState.update {
+      it.copy(appliedVoucher = null, voucherCodeInput = "", voucherError = null)
+    }
+  }
+
+  // --- Admin Vouchers (Refresh ONLY on Vouchers tab open or Refresh tap) ---
+
+  fun onAdminVouchersTabOpened() {
+    if (_uiState.value.cloudAdminEmail.isNullOrBlank() || !_uiState.value.isAdminUnlocked) {
+      return
+    }
+    refreshAdminVouchers()
+  }
+
+  fun refreshAdminVouchers() {
+    if (_uiState.value.cloudAdminEmail.isNullOrBlank() || !_uiState.value.isAdminUnlocked) {
+      return
+    }
+    _uiState.update { it.copy(adminVouchersState = AdminVouchersLoadState.Loading) }
+    viewModelScope.launch {
+      val result =
+        withContext(ioDispatcher) {
+          runCatching { voucherDataSource.fetchVouchers() }
+            .getOrElse { Result.failure(it) }
+        }
+      _uiState.update { state ->
+        state.copy(
+          adminVouchersState =
+            result.fold(
+              onSuccess = { vouchers -> AdminVouchersLoadState.Loaded(vouchers) },
+              onFailure = { error ->
+                AdminVouchersLoadState.Error(
+                  error.localizedMessage?.takeIf { it.isNotBlank() }
+                    ?: "Couldn't load vouchers, tap Refresh."
+                )
+              },
+            )
+        )
+      }
+    }
+  }
+
+  /**
+   * Creates a voucher (document ID = UPPERCASE code). Local validation
+   * mirrors the Firestore rules; the server still enforces admin-only writes.
+   */
+  fun saveAdminVoucher(
+    code: String,
+    discountType: VoucherDiscountType,
+    discountValue: Int,
+    minOrderRs: Int,
+    expiresAtMillis: Long?,
+    maxUses: Int?,
+    active: Boolean,
+    onResult: (Result<Unit>) -> Unit = {},
+  ) {
+    val cleanCode = normalizeVoucherCode(code)
+    val validationError =
+      when {
+        cleanCode.isEmpty() -> "Please enter a voucher code (e.g. WELCOME10)."
+        discountType == VoucherDiscountType.PERCENT && discountValue !in 1..100 ->
+          "Percent discount must be between 1 and 100."
+        discountType == VoucherDiscountType.FIXED && discountValue <= 0 ->
+          "Fixed discount must be more than Rs 0."
+        minOrderRs < 0 -> "Minimum order cannot be negative."
+        maxUses != null && maxUses < 1 -> "Max uses must be at least 1."
+        else -> null
+      }
+    if (validationError != null) {
+      _uiState.update { it.copy(adminNotice = validationError) }
+      onResult(Result.failure(IllegalArgumentException(validationError)))
+      return
+    }
+    val voucher =
+      Voucher(
+        code = cleanCode,
+        discountType = discountType,
+        discountValue = discountValue,
+        minOrderRs = minOrderRs,
+        expiresAtMillis = expiresAtMillis,
+        maxUses = maxUses,
+        usedCount = 0,
+        active = active,
+        createdAtMillis = System.currentTimeMillis(),
+      )
+    _uiState.update { it.copy(isVoucherSaving = true) }
+    viewModelScope.launch {
+      val result =
+        withContext(ioDispatcher) {
+          runCatching { voucherDataSource.saveVoucher(voucher) }
+            .getOrElse { Result.failure(it) }
+        }
+      _uiState.update {
+        it.copy(
+          isVoucherSaving = false,
+          adminNotice =
+            if (result.isSuccess) {
+              "Voucher $cleanCode saved."
+            } else {
+              "Save failed: ${result.exceptionOrNull()?.localizedMessage ?: "check admin sign-in"}"
+            },
+        )
+      }
+      if (result.isSuccess) refreshAdminVouchers()
+      onResult(result)
+    }
+  }
+
+  fun setVoucherActive(code: String, active: Boolean) {
+    viewModelScope.launch {
+      val result =
+        withContext(ioDispatcher) {
+          runCatching { voucherDataSource.setVoucherActive(code, active) }
+            .getOrElse { Result.failure(it) }
+        }
+      _uiState.update {
+        it.copy(
+          adminNotice =
+            if (result.isSuccess) {
+              "Voucher ${normalizeVoucherCode(code)} ${if (active) "activated" else "deactivated"}."
+            } else {
+              "Could not update voucher: ${result.exceptionOrNull()?.localizedMessage ?: "try again"}"
+            }
+        )
+      }
+      if (result.isSuccess) refreshAdminVouchers()
+    }
+  }
+
+  fun deleteAdminVoucher(code: String) {
+    viewModelScope.launch {
+      val result =
+        withContext(ioDispatcher) {
+          runCatching { voucherDataSource.deleteVoucher(code) }
+            .getOrElse { Result.failure(it) }
+        }
+      _uiState.update {
+        it.copy(
+          adminNotice =
+            if (result.isSuccess) {
+              "Voucher ${normalizeVoucherCode(code)} deleted."
+            } else {
+              "Delete failed: ${result.exceptionOrNull()?.localizedMessage ?: "try again"}"
+            }
+        )
+      }
+      if (result.isSuccess) refreshAdminVouchers()
     }
   }
 
@@ -801,6 +1094,7 @@ class StoreViewModel(
         cloudAuthError = null,
         isAdminUnlocked = false,
         adminNotice = null,
+        adminVouchersState = AdminVouchersLoadState.Idle,
         manualUpdateDialogState = null,
       )
     }
@@ -1220,6 +1514,7 @@ class StoreViewModel(
           val imageUploadService = CloudinaryImageUploader(appContext)
           val appUpdateDataSource = FirestoreAppUpdateDataSource(appContext)
           val reviewRepository = ReviewRepository(appContext)
+          val voucherDataSource = FirestoreVoucherDataSource(appContext)
           return StoreViewModel(
             repository = repository,
             passwordManager = passwordManager,
@@ -1230,6 +1525,7 @@ class StoreViewModel(
             imageUploadService = imageUploadService,
             appUpdateDataSource = appUpdateDataSource,
             reviewRepository = reviewRepository,
+            voucherDataSource = voucherDataSource,
             currentVersionCode = BuildConfig.VERSION_CODE,
           ) as T
         }
@@ -1286,6 +1582,18 @@ private object NoOpImageUploadService : ImageUploadService {
 private object NoOpAppUpdateDataSource : AppUpdateDataSource {
   override suspend fun checkForUpdate(currentVersionCode: Int): Result<ManualUpdateCheckResult> =
     Result.success(ManualUpdateCheckResult.UpToDate)
+}
+
+private object NoOpVoucherDataSource : VoucherDataSource {
+  override val isConfigured: Boolean = false
+  override suspend fun fetchVoucher(code: String): Result<Voucher?> = Result.success(null)
+  override suspend fun fetchVouchers(): Result<List<Voucher>> = Result.success(emptyList())
+  override suspend fun saveVoucher(voucher: Voucher): Result<Unit> = Result.success(Unit)
+  override suspend fun setVoucherActive(code: String, active: Boolean): Result<Unit> =
+    Result.success(Unit)
+  override suspend fun deleteVoucher(code: String): Result<Unit> = Result.success(Unit)
+  override suspend fun incrementUsedCount(code: String, nowMillis: Long): Result<Unit> =
+    Result.success(Unit)
 }
 
 private class InMemoryPasswordStorage : PasswordStorage {

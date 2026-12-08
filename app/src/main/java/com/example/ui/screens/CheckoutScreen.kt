@@ -19,7 +19,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.LocationCity
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
@@ -28,6 +30,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.ProductCatalog
+import com.example.model.Voucher
 import com.example.model.formatPkr
 import com.example.ui.components.CachedProductImage
 import com.example.ui.components.CodOnlyNoticeCard
@@ -68,6 +72,9 @@ fun CheckoutScreen(
   onPhoneChange: (String) -> Unit,
   onAddressChange: (String) -> Unit,
   onCityChange: (String) -> Unit,
+  onVoucherCodeChange: (String) -> Unit,
+  onApplyVoucher: () -> Unit,
+  onRemoveVoucher: () -> Unit,
   onPlaceOrder: () -> Unit,
   onBrowseProducts: () -> Unit,
   modifier: Modifier = Modifier,
@@ -375,9 +382,22 @@ fun CheckoutScreen(
         }
       }
 
+      VoucherCard(
+        codeInput = uiState.voucherCodeInput,
+        appliedVoucher = uiState.appliedVoucher,
+        discountRs = uiState.voucherDiscountRs,
+        isApplying = uiState.isApplyingVoucher,
+        errorMessage = uiState.voucherError,
+        onCodeChange = onVoucherCodeChange,
+        onApply = onApplyVoucher,
+        onRemove = onRemoveVoucher,
+      )
+
       OrderSummaryCard(
         itemCount = uiState.cartItemCount,
-        totalPkr = uiState.cartTotalPkr,
+        totalPkr = uiState.payableTotalPkr,
+        discountRs = uiState.voucherDiscountRs,
+        voucherCode = uiState.appliedVoucher?.code,
         totalTestTag = "checkout_order_total",
       )
 
@@ -396,12 +416,144 @@ fun CheckoutScreen(
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-          text = "${stringResource(R.string.place_order)} • ${formatPkr(uiState.cartTotalPkr)}",
+          text = "${stringResource(R.string.place_order)} • ${formatPkr(uiState.payableTotalPkr)}",
           style = MaterialTheme.typography.labelLarge,
         )
       }
 
       Spacer(modifier = Modifier.height(16.dp))
+    }
+  }
+}
+
+@Composable
+private fun VoucherCard(
+  codeInput: String,
+  appliedVoucher: Voucher?,
+  discountRs: Int,
+  isApplying: Boolean,
+  errorMessage: String?,
+  onCodeChange: (String) -> Unit,
+  onApply: () -> Unit,
+  onRemove: () -> Unit,
+) {
+  Card(
+    modifier = Modifier.fillMaxWidth().testTag("checkout_voucher_card"),
+    colors =
+      CardDefaults.cardColors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+      ),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    shape = MaterialTheme.shapes.medium,
+  ) {
+    Column(
+      modifier = Modifier.padding(16.dp),
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        Icon(
+          imageVector = Icons.Filled.LocalOffer,
+          contentDescription = null,
+          tint = MaterialTheme.colorScheme.primary,
+          modifier = Modifier.size(20.dp),
+        )
+        Text(
+          text = "Voucher Code",
+          style = MaterialTheme.typography.titleMedium,
+          color = MaterialTheme.colorScheme.onSurface,
+        )
+      }
+
+      if (appliedVoucher != null) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Column(modifier = Modifier.weight(1f)) {
+            Text(
+              text = "${appliedVoucher.code} applied",
+              style = MaterialTheme.typography.bodyMedium,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+              text = "You save ${formatPkr(discountRs)} on this order",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+          TextButton(
+            onClick = onRemove,
+            modifier = Modifier.minimumInteractiveComponentSize().testTag("voucher_remove_button"),
+          ) {
+            Icon(
+              imageVector = Icons.Filled.Close,
+              contentDescription = null,
+              modifier = Modifier.size(16.dp),
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text("Remove")
+          }
+        }
+      } else {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          OutlinedTextField(
+            value = codeInput,
+            onValueChange = onCodeChange,
+            label = { Text("Enter code") },
+            placeholder = { Text("e.g. WELCOME10") },
+            singleLine = true,
+            isError = errorMessage != null,
+            keyboardOptions =
+              KeyboardOptions(
+                capitalization = KeyboardCapitalization.Characters,
+                imeAction = ImeAction.Done,
+              ),
+            modifier = Modifier.weight(1f).testTag("voucher_code_input"),
+            shape = MaterialTheme.shapes.small,
+            colors = checkoutFieldColors(),
+          )
+          Button(
+            onClick = onApply,
+            enabled = !isApplying,
+            modifier =
+              Modifier.minimumInteractiveComponentSize().testTag("voucher_apply_button"),
+            shape = MaterialTheme.shapes.small,
+          ) {
+            if (isApplying) {
+              CircularProgressIndicator(
+                modifier = Modifier.size(18.dp),
+                strokeWidth = 2.dp,
+                color = MaterialTheme.colorScheme.onPrimary,
+              )
+            } else {
+              Text("Apply")
+            }
+          }
+        }
+        if (errorMessage != null) {
+          Text(
+            text = errorMessage,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.testTag("voucher_error_text"),
+          )
+        } else {
+          Text(
+            text = "Have a code from Zango? Apply it to save on your order.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+      }
     }
   }
 }

@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
@@ -107,16 +108,21 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.AdminOrdersLoadState
+import com.example.data.AdminVouchersLoadState
 import com.example.data.CatalogSyncStatus
 import com.example.data.ProductCatalog
 import com.example.model.ConfirmedOrder
 import com.example.model.OrderStatus
 import com.example.model.Product
 import com.example.model.ProductCategories
+import com.example.model.Voucher
+import com.example.model.VoucherDiscountType
 import com.example.model.discountPctFromPrices
 import com.example.model.formatOrderTimeForDisplay
 import com.example.model.formatPkr
 import com.example.model.isValidRemoteImageUrl
+import com.example.model.normalizeVoucherCode
+import com.example.model.parseVoucherExpiryDate
 import com.example.security.PasswordActionResult
 import com.example.ui.components.CachedProductImage
 import com.example.viewmodel.ManualUpdateDialogState
@@ -127,6 +133,7 @@ import com.example.viewmodel.StoreUiState
 private enum class AdminDashboardTab(val label: String) {
   PRODUCTS("Products"),
   ORDERS("Orders"),
+  VOUCHERS("Vouchers"),
 }
 
 // Max photos selectable in one gallery pick in the product editor.
@@ -167,6 +174,20 @@ fun AdminRouteScreen(
   onOrdersTabOpened: () -> Unit,
   onRefreshOrders: () -> Unit,
   onUpdateOrderStatus: (String, OrderStatus) -> Unit,
+  onVouchersTabOpened: () -> Unit,
+  onRefreshVouchers: () -> Unit,
+  onSaveVoucher: (
+    code: String,
+    discountType: VoucherDiscountType,
+    discountValue: Int,
+    minOrderRs: Int,
+    expiresAtMillis: Long?,
+    maxUses: Int?,
+    active: Boolean,
+    onResult: (Result<Unit>) -> Unit,
+  ) -> Unit,
+  onSetVoucherActive: (String, Boolean) -> Unit,
+  onDeleteVoucher: (String) -> Unit,
   onCheckForUpdates: () -> Unit,
   onDismissUpdateDialog: () -> Unit,
   onClearNotice: () -> Unit,
@@ -219,6 +240,11 @@ fun AdminRouteScreen(
         onOrdersTabOpened = onOrdersTabOpened,
         onRefreshOrders = onRefreshOrders,
         onUpdateOrderStatus = onUpdateOrderStatus,
+        onVouchersTabOpened = onVouchersTabOpened,
+        onRefreshVouchers = onRefreshVouchers,
+        onSaveVoucher = onSaveVoucher,
+        onSetVoucherActive = onSetVoucherActive,
+        onDeleteVoucher = onDeleteVoucher,
         onCheckForUpdates = onCheckForUpdates,
         onDismissUpdateDialog = onDismissUpdateDialog,
         onClearNotice = onClearNotice,
@@ -749,6 +775,20 @@ private fun AdminDashboardScreen(
   onOrdersTabOpened: () -> Unit,
   onRefreshOrders: () -> Unit,
   onUpdateOrderStatus: (String, OrderStatus) -> Unit,
+  onVouchersTabOpened: () -> Unit,
+  onRefreshVouchers: () -> Unit,
+  onSaveVoucher: (
+    code: String,
+    discountType: VoucherDiscountType,
+    discountValue: Int,
+    minOrderRs: Int,
+    expiresAtMillis: Long?,
+    maxUses: Int?,
+    active: Boolean,
+    onResult: (Result<Unit>) -> Unit,
+  ) -> Unit,
+  onSetVoucherActive: (String, Boolean) -> Unit,
+  onDeleteVoucher: (String) -> Unit,
   onCheckForUpdates: () -> Unit,
   onDismissUpdateDialog: () -> Unit,
   onClearNotice: () -> Unit,
@@ -760,6 +800,8 @@ private fun AdminDashboardScreen(
   var isCreatingNew by remember { mutableStateOf(false) }
   var pendingDeleteProduct by remember { mutableStateOf<Product?>(null) }
   var showChangePasswordDialog by remember { mutableStateOf(false) }
+  var showVoucherEditor by remember { mutableStateOf(false) }
+  var pendingDeleteVoucher by remember { mutableStateOf<Voucher?>(null) }
 
   LaunchedEffect(uiState.adminNotice) {
     val msg = uiState.adminNotice
@@ -773,6 +815,9 @@ private fun AdminDashboardScreen(
   LaunchedEffect(selectedTab) {
     if (selectedTab == AdminDashboardTab.ORDERS) {
       onOrdersTabOpened()
+    }
+    if (selectedTab == AdminDashboardTab.VOUCHERS) {
+      onVouchersTabOpened()
     }
   }
 
@@ -830,11 +875,15 @@ private fun AdminDashboardScreen(
               when (tab) {
                 AdminDashboardTab.PRODUCTS -> uiState.allProducts.size
                 AdminDashboardTab.ORDERS -> uiState.loadedAdminOrdersCount
+                AdminDashboardTab.VOUCHERS ->
+                  (uiState.adminVouchersState as? AdminVouchersLoadState.Loaded)
+                    ?.vouchers?.size ?: 0
               }
             val tabTag =
               when (tab) {
                 AdminDashboardTab.PRODUCTS -> "admin_tab_products"
                 AdminDashboardTab.ORDERS -> "admin_tab_orders"
+                AdminDashboardTab.VOUCHERS -> "admin_tab_vouchers"
               }
             Tab(
               selected = selectedTab == tab,
@@ -861,6 +910,17 @@ private fun AdminDashboardScreen(
               .testTag("admin_add_product_fab"),
         ) {
           Icon(Icons.Filled.Add, contentDescription = "Add Product")
+        }
+      } else if (selectedTab == AdminDashboardTab.VOUCHERS) {
+        FloatingActionButton(
+          onClick = { showVoucherEditor = true },
+          containerColor = MaterialTheme.colorScheme.primary,
+          contentColor = MaterialTheme.colorScheme.onPrimary,
+          modifier =
+            Modifier.windowInsetsPadding(WindowInsets.navigationBars)
+              .testTag("admin_add_voucher_fab"),
+        ) {
+          Icon(Icons.Filled.Add, contentDescription = "Add Voucher")
         }
       }
     },
@@ -1057,6 +1117,138 @@ private fun AdminDashboardScreen(
           }
         }
       }
+
+      AdminDashboardTab.VOUCHERS -> {
+        LazyColumn(
+          modifier = Modifier.fillMaxSize().padding(innerPadding),
+          contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
+          verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+          item(key = "vouchers_header_controls") {
+            AdminVouchersHeaderRow(
+              vouchersState = uiState.adminVouchersState,
+              onRefresh = onRefreshVouchers,
+            )
+          }
+
+          when (val vouchersState = uiState.adminVouchersState) {
+            AdminVouchersLoadState.Idle,
+            AdminVouchersLoadState.Loading -> {
+              item(key = "vouchers_loading") {
+                Card(
+                  modifier = Modifier.fillMaxWidth().testTag("admin_vouchers_loading"),
+                  colors =
+                    CardDefaults.cardColors(
+                      containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    ),
+                ) {
+                  Column(
+                    modifier = Modifier.fillMaxWidth().padding(32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                  ) {
+                    CircularProgressIndicator()
+                    Text(
+                      text = "Loading vouchers from Firestore…",
+                      style = MaterialTheme.typography.bodyMedium,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                  }
+                }
+              }
+            }
+
+            is AdminVouchersLoadState.Error -> {
+              item(key = "vouchers_error") {
+                Card(
+                  modifier = Modifier.fillMaxWidth().testTag("admin_vouchers_error"),
+                  colors =
+                    CardDefaults.cardColors(
+                      containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
+                    ),
+                ) {
+                  Column(
+                    modifier = Modifier.fillMaxWidth().padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                  ) {
+                    Icon(
+                      imageVector = Icons.Filled.CloudOff,
+                      contentDescription = null,
+                      tint = MaterialTheme.colorScheme.error,
+                      modifier = Modifier.size(36.dp),
+                    )
+                    Text(
+                      text = "Couldn't load vouchers, tap Refresh",
+                      style = MaterialTheme.typography.titleMedium,
+                      fontWeight = FontWeight.Bold,
+                      textAlign = TextAlign.Center,
+                    )
+                    Text(
+                      text = vouchersState.message,
+                      style = MaterialTheme.typography.bodySmall,
+                      color = MaterialTheme.colorScheme.onErrorContainer,
+                      textAlign = TextAlign.Center,
+                    )
+                    Button(
+                      onClick = onRefreshVouchers,
+                      modifier =
+                        Modifier.minimumInteractiveComponentSize()
+                          .testTag("admin_vouchers_error_retry_button"),
+                    ) {
+                      Icon(imageVector = Icons.Filled.Refresh, contentDescription = null)
+                      Spacer(modifier = Modifier.width(6.dp))
+                      Text("Refresh")
+                    }
+                  }
+                }
+              }
+            }
+
+            is AdminVouchersLoadState.Loaded -> {
+              if (vouchersState.vouchers.isEmpty()) {
+                item(key = "empty_vouchers") {
+                  Card(
+                    modifier = Modifier.fillMaxWidth().testTag("admin_vouchers_empty"),
+                    colors =
+                      CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                      ),
+                  ) {
+                    Column(
+                      modifier = Modifier.fillMaxWidth().padding(28.dp),
+                      horizontalAlignment = Alignment.CenterHorizontally,
+                      verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                      Icon(
+                        imageVector = Icons.Filled.LocalOffer,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(36.dp),
+                      )
+                      Text("No voucher codes yet", style = MaterialTheme.typography.titleMedium)
+                      Text(
+                        "Tap + to create a code — percent or fixed discount, with an optional minimum order, expiry date and usage limit.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                      )
+                    }
+                  }
+                }
+              } else {
+                items(items = vouchersState.vouchers, key = { it.code }) { voucher ->
+                  AdminVoucherRowCard(
+                    voucher = voucher,
+                    onToggleActive = { active -> onSetVoucherActive(voucher.code, active) },
+                    onDelete = { pendingDeleteVoucher = voucher },
+                  )
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 
@@ -1139,6 +1331,69 @@ private fun AdminDashboardScreen(
       },
       dismissButton = {
         TextButton(onClick = { pendingDeleteProduct = null }) {
+          Text("Cancel")
+        }
+      },
+    )
+  }
+
+  if (showVoucherEditor) {
+    AdminVoucherEditorDialog(
+      isSaving = uiState.isVoucherSaving,
+      onDismiss = { showVoucherEditor = false },
+      onSave = {
+        code,
+        discountType,
+        discountValue,
+        minOrderRs,
+        expiresAtMillis,
+        maxUses,
+        active,
+        onSaveDone ->
+        onSaveVoucher(
+          code,
+          discountType,
+          discountValue,
+          minOrderRs,
+          expiresAtMillis,
+          maxUses,
+          active,
+        ) { result ->
+          if (result.isSuccess) {
+            showVoucherEditor = false
+          }
+          onSaveDone(result)
+        }
+      },
+    )
+  }
+
+  pendingDeleteVoucher?.let { target ->
+    AlertDialog(
+      onDismissRequest = { pendingDeleteVoucher = null },
+      title = { Text("Delete Voucher?") },
+      text = {
+        Text(
+          "Are you sure you want to delete voucher \"${target.code}\"? Customers will no longer be able to use this code."
+        )
+      },
+      confirmButton = {
+        Button(
+          onClick = {
+            onDeleteVoucher(target.code)
+            pendingDeleteVoucher = null
+          },
+          colors =
+            ButtonDefaults.buttonColors(
+              containerColor = MaterialTheme.colorScheme.error
+            ),
+          modifier = Modifier.testTag("confirm_delete_voucher_button"),
+        ) {
+          Text("Delete")
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { pendingDeleteVoucher = null }) {
           Text("Cancel")
         }
       },
@@ -1336,6 +1591,377 @@ private fun AdminOrdersHeaderRow(
       Text("Refresh")
     }
   }
+}
+
+@Composable
+private fun AdminVouchersHeaderRow(
+  vouchersState: AdminVouchersLoadState,
+  onRefresh: () -> Unit,
+) {
+  Row(
+    modifier = Modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.SpaceBetween,
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Column(modifier = Modifier.weight(1f)) {
+      Text(
+        text = "Voucher Codes",
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+      )
+      Text(
+        text = "Discount applies to the product subtotal only",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+
+    OutlinedButton(
+      onClick = onRefresh,
+      enabled = vouchersState !is AdminVouchersLoadState.Loading,
+      modifier =
+        Modifier.minimumInteractiveComponentSize().testTag("admin_refresh_vouchers_button"),
+    ) {
+      Icon(
+        imageVector = Icons.Filled.Refresh,
+        contentDescription = "Refresh vouchers",
+        modifier = Modifier.size(18.dp),
+      )
+      Spacer(modifier = Modifier.width(6.dp))
+      Text("Refresh")
+    }
+  }
+}
+
+@Composable
+private fun AdminVoucherRowCard(
+  voucher: Voucher,
+  onToggleActive: (Boolean) -> Unit,
+  onDelete: () -> Unit,
+) {
+  Card(
+    modifier = Modifier.fillMaxWidth().testTag("admin_voucher_row_${voucher.code}"),
+    colors =
+      CardDefaults.cardColors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+      ),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    shape = MaterialTheme.shapes.medium,
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(12.dp),
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Column(
+        modifier = Modifier.weight(1f),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+      ) {
+        Text(
+          text = voucher.code,
+          style = MaterialTheme.typography.titleSmall,
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+          text = voucher.discountLabel,
+          style = MaterialTheme.typography.labelLarge,
+          fontWeight = FontWeight.Bold,
+        )
+        Text(
+          text =
+            buildList {
+              if (voucher.minOrderRs > 0) add("Min order ${formatPkr(voucher.minOrderRs)}")
+              add("Expires ${voucher.expiryLabel}")
+              add("Used ${voucher.usesLabel}")
+            }.joinToString(" • "),
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Surface(
+          color =
+            if (voucher.active) MaterialTheme.colorScheme.tertiaryContainer
+            else MaterialTheme.colorScheme.errorContainer,
+          shape = CircleShape,
+        ) {
+          Text(
+            text = if (voucher.active) "Active" else "Inactive",
+            style = MaterialTheme.typography.labelSmall,
+            color =
+              if (voucher.active) MaterialTheme.colorScheme.onTertiaryContainer
+              else MaterialTheme.colorScheme.onErrorContainer,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+          )
+        }
+      }
+
+      Column(horizontalAlignment = Alignment.End) {
+        Switch(
+          checked = voucher.active,
+          onCheckedChange = onToggleActive,
+          modifier = Modifier.testTag("admin_voucher_toggle_${voucher.code}"),
+        )
+        IconButton(
+          onClick = onDelete,
+          modifier =
+            Modifier.minimumInteractiveComponentSize()
+              .testTag("admin_voucher_delete_${voucher.code}"),
+        ) {
+          Icon(
+            imageVector = Icons.Filled.DeleteOutline,
+            contentDescription = "Delete ${voucher.code}",
+            tint = MaterialTheme.colorScheme.error,
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun AdminVoucherEditorDialog(
+  isSaving: Boolean,
+  onDismiss: () -> Unit,
+  onSave: (
+    code: String,
+    discountType: VoucherDiscountType,
+    discountValue: Int,
+    minOrderRs: Int,
+    expiresAtMillis: Long?,
+    maxUses: Int?,
+    active: Boolean,
+    onResult: (Result<Unit>) -> Unit,
+  ) -> Unit,
+) {
+  var code by remember { mutableStateOf("") }
+  var discountType by remember { mutableStateOf(VoucherDiscountType.PERCENT) }
+  var discountValue by remember { mutableStateOf("") }
+  var minOrderRs by remember { mutableStateOf("") }
+  var expiryDate by remember { mutableStateOf("") }
+  var maxUses by remember { mutableStateOf("") }
+  var active by remember { mutableStateOf(true) }
+  var errorText by remember { mutableStateOf<String?>(null) }
+  var saveError by remember { mutableStateOf<String?>(null) }
+
+  AlertDialog(
+    onDismissRequest = { if (!isSaving) onDismiss() },
+    title = { Text("New Voucher Code") },
+    text = {
+      Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        OutlinedTextField(
+          value = code,
+          onValueChange = {
+            code = it
+            errorText = null
+            saveError = null
+          },
+          label = { Text("Code") },
+          placeholder = { Text("e.g. WELCOME10") },
+          singleLine = true,
+          enabled = !isSaving,
+          keyboardOptions =
+            KeyboardOptions(
+              capitalization = KeyboardCapitalization.Characters,
+              imeAction = ImeAction.Next,
+            ),
+          modifier = Modifier.fillMaxWidth().testTag("voucher_editor_code_input"),
+        )
+
+        Text(
+          text = "Discount type",
+          style = MaterialTheme.typography.labelLarge,
+          fontWeight = FontWeight.Bold,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          VoucherDiscountType.entries.forEach { type ->
+            FilterChip(
+              selected = discountType == type,
+              onClick = {
+                discountType = type
+                errorText = null
+              },
+              label = { Text(type.label) },
+              leadingIcon =
+                if (discountType == type) {
+                  {
+                    Icon(
+                      imageVector = Icons.Filled.Check,
+                      contentDescription = null,
+                      modifier = Modifier.size(16.dp),
+                    )
+                  }
+                } else {
+                  null
+                },
+              modifier =
+                Modifier.minimumInteractiveComponentSize()
+                  .testTag("voucher_editor_type_${type.wireValue}"),
+            )
+          }
+        }
+
+        OutlinedTextField(
+          value = discountValue,
+          onValueChange = {
+            discountValue = it.filter { ch -> ch.isDigit() }
+            errorText = null
+            saveError = null
+          },
+          label = {
+            Text(
+              if (discountType == VoucherDiscountType.PERCENT) "Discount % (1–100)"
+              else "Discount Rs"
+            )
+          },
+          singleLine = true,
+          enabled = !isSaving,
+          keyboardOptions =
+            KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+          modifier = Modifier.fillMaxWidth().testTag("voucher_editor_value_input"),
+        )
+
+        OutlinedTextField(
+          value = minOrderRs,
+          onValueChange = {
+            minOrderRs = it.filter { ch -> ch.isDigit() }
+            errorText = null
+          },
+          label = { Text("Minimum order Rs (optional)") },
+          placeholder = { Text("0 = no minimum") },
+          singleLine = true,
+          enabled = !isSaving,
+          keyboardOptions =
+            KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+          modifier = Modifier.fillMaxWidth().testTag("voucher_editor_min_order_input"),
+        )
+
+        OutlinedTextField(
+          value = expiryDate,
+          onValueChange = {
+            expiryDate = it.filter { ch -> ch.isDigit() || ch == '-' }
+            errorText = null
+          },
+          label = { Text("Expiry date (optional)") },
+          placeholder = { Text("YYYY-MM-DD") },
+          singleLine = true,
+          enabled = !isSaving,
+          keyboardOptions =
+            KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+          modifier = Modifier.fillMaxWidth().testTag("voucher_editor_expiry_input"),
+        )
+
+        OutlinedTextField(
+          value = maxUses,
+          onValueChange = {
+            maxUses = it.filter { ch -> ch.isDigit() }
+            errorText = null
+          },
+          label = { Text("Max uses (optional)") },
+          placeholder = { Text("Blank = unlimited") },
+          singleLine = true,
+          enabled = !isSaving,
+          keyboardOptions =
+            KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+          modifier = Modifier.fillMaxWidth().testTag("voucher_editor_max_uses_input"),
+        )
+
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(
+            text = "Active",
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+          )
+          Switch(
+            checked = active,
+            onCheckedChange = { active = it },
+            modifier = Modifier.testTag("voucher_editor_active_switch"),
+          )
+        }
+
+        val combinedError = errorText ?: saveError
+        if (combinedError != null) {
+          Text(
+            text = combinedError,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.fillMaxWidth(),
+          )
+        }
+      }
+    },
+    confirmButton = {
+      Button(
+        onClick = {
+          val cleanCode = normalizeVoucherCode(code)
+          val value = discountValue.toIntOrNull()
+          val minOrder = minOrderRs.toIntOrNull() ?: 0
+          val expiryMillis =
+            if (expiryDate.isBlank()) null else parseVoucherExpiryDate(expiryDate)
+          val maxUsesValue = maxUses.toIntOrNull()
+          errorText =
+            when {
+              cleanCode.isEmpty() -> "Please enter a voucher code."
+              value == null ->
+                if (discountType == VoucherDiscountType.PERCENT) {
+                  "Please enter a percent between 1 and 100."
+                } else {
+                  "Please enter the discount in Rs."
+                }
+              discountType == VoucherDiscountType.PERCENT && value !in 1..100 ->
+                "Percent discount must be between 1 and 100."
+              discountType == VoucherDiscountType.FIXED && value <= 0 ->
+                "Fixed discount must be more than Rs 0."
+              expiryDate.isNotBlank() && expiryMillis == null ->
+                "Expiry date must look like YYYY-MM-DD."
+              else -> null
+            }
+          if (errorText != null) return@Button
+          onSave(
+            cleanCode,
+            discountType,
+            value!!,
+            minOrder,
+            expiryMillis,
+            maxUsesValue,
+            active,
+          ) { result ->
+            result.onFailure { err ->
+              saveError =
+                err.localizedMessage?.takeIf { it.isNotBlank() }
+                  ?: "Could not save the voucher. Try again."
+            }
+          }
+        },
+        enabled = !isSaving,
+        modifier =
+          Modifier.minimumInteractiveComponentSize().testTag("voucher_editor_save_button"),
+      ) {
+        if (isSaving) {
+          CircularProgressIndicator(
+            modifier = Modifier.size(18.dp),
+            strokeWidth = 2.dp,
+            color = MaterialTheme.colorScheme.onPrimary,
+          )
+          Spacer(modifier = Modifier.width(8.dp))
+          Text("Saving…")
+        } else {
+          Text("Create Voucher")
+        }
+      }
+    },
+    dismissButton = {
+      TextButton(onClick = onDismiss, enabled = !isSaving) {
+        Text("Cancel")
+      }
+    },
+  )
 }
 
 @Composable

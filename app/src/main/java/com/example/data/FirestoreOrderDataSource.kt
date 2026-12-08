@@ -127,6 +127,8 @@ class FirestoreOrderDataSource(
       val totalPkr = safeInt("totalPkr") ?: 0
       val status = OrderStatus.fromWireValue(safeString("status"))
       val userId = safeString("userId")?.takeIf { it.isNotBlank() }
+      val voucherCode = safeString("voucherCode")?.takeIf { it.isNotBlank() }
+      val discountRs = safeInt("discountRs") ?: 0
 
       val rawTimestamp = get("timestamp")
       val rawCreatedAt = get("createdAt")
@@ -172,6 +174,8 @@ class FirestoreOrderDataSource(
         status = status,
         documentId = id,
         userId = userId,
+        voucherCode = voucherCode,
+        discountRs = discountRs,
       )
     }.onFailure { err ->
       Log.w(TAG, "Skipping malformed order document $id: ${err.message}")
@@ -320,6 +324,15 @@ class FirestoreOrderDataSource(
         )
       userId?.trim()?.takeIf { it.isNotEmpty() }?.let { uid ->
         map["userId"] = uid
+      }
+      // Voucher fields are optional extras: only written when a voucher
+      // was actually used, so plain guest orders keep the exact payload
+      // the Firestore guest-order rule expects (totalPkr stays int >= 1).
+      voucherCode?.trim()?.takeIf { it.isNotEmpty() }?.let { code ->
+        map["voucherCode"] = code
+      }
+      if (discountRs > 0) {
+        map["discountRs"] = discountRs
       }
       if (createdAtValue != null) {
         map["createdAt"] = createdAtValue

@@ -420,6 +420,9 @@ fun OrderSummaryCard(
   totalPkr: Int,
   modifier: Modifier = Modifier,
   totalTestTag: String = "order_total_text",
+  /** Voucher discount (Rs) already subtracted from [totalPkr]; 0 = no voucher. */
+  discountRs: Int = 0,
+  voucherCode: String? = null,
 ) {
   Card(
     modifier = modifier.fillMaxWidth(),
@@ -454,6 +457,27 @@ fun OrderSummaryCard(
         )
       }
       Spacer(modifier = Modifier.height(8.dp))
+      if (discountRs > 0) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+          Text(
+            text =
+              "Voucher discount" +
+                (voucherCode?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.tertiary,
+          )
+          Text(
+            text = "- ${formatPkr(discountRs)}",
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.tertiary,
+          )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+      }
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,

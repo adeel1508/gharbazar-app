@@ -344,6 +344,9 @@ fun GharBazarApp() {
               onPhoneChange = viewModel::updatePhoneNumber,
               onAddressChange = viewModel::updateDeliveryAddress,
               onCityChange = viewModel::updateCity,
+              onVoucherCodeChange = viewModel::updateVoucherCodeInput,
+              onApplyVoucher = viewModel::applyVoucher,
+              onRemoveVoucher = viewModel::removeVoucher,
               onPlaceOrder = {
                 if (viewModel.placeOrder()) {
                   navController.navigate(StoreRoutes.CONFIRMATION) {
@@ -392,6 +395,11 @@ fun GharBazarApp() {
               onOrdersTabOpened = viewModel::onAdminOrdersTabOpened,
               onRefreshOrders = viewModel::refreshAdminOrders,
               onUpdateOrderStatus = viewModel::updateAdminOrderStatus,
+              onVouchersTabOpened = viewModel::onAdminVouchersTabOpened,
+              onRefreshVouchers = viewModel::refreshAdminVouchers,
+              onSaveVoucher = viewModel::saveAdminVoucher,
+              onSetVoucherActive = viewModel::setVoucherActive,
+              onDeleteVoucher = viewModel::deleteAdminVoucher,
               onCheckForUpdates = viewModel::checkForUpdatesManually,
               onDismissUpdateDialog = viewModel::dismissManualUpdateDialog,
               onClearNotice = viewModel::clearAdminNotice,
