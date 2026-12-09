@@ -103,9 +103,8 @@ import com.example.ui.components.CachedProductImage
 import com.example.ui.components.DiscountPriceRow
 import com.example.ui.components.RatingSummaryRow
 import com.example.ui.components.StoreTrustStrip
-import com.example.ui.theme.BrandBlue
-import com.example.ui.theme.BrandBlueDeep
-import com.example.ui.theme.BrandBlueGradientEnd
+import com.example.ui.theme.BrandNavy
+import com.example.ui.theme.BrandNavyLight
 import com.example.viewmodel.StoreUiState
 import kotlinx.coroutines.delay
 
@@ -292,7 +291,7 @@ private fun HomeHeader(
   onSearchSubmit: () -> Unit,
 ) {
   val headerGradient =
-    Brush.linearGradient(colors = listOf(BrandBlue, BrandBlueGradientEnd))
+    Brush.linearGradient(colors = listOf(BrandNavyLight, BrandNavy))
 
   Surface(
     modifier = Modifier.fillMaxWidth(),
@@ -375,7 +374,7 @@ private fun HomeHeader(
                 if (cartCount > 0) {
                   Badge(
                     containerColor = Color.White,
-                    contentColor = BrandBlueDeep,
+                    contentColor = BrandNavy,
                   ) { Text(text = cartCount.toString()) }
                 }
               }
@@ -997,7 +996,7 @@ private fun HomeFooter(
   onOpenContact: () -> Unit,
 ) {
   val footerGradient =
-    Brush.linearGradient(colors = listOf(BrandBlueDeep, BrandBlue))
+    Brush.linearGradient(colors = listOf(BrandNavy, BrandNavyLight))
 
   Surface(
     modifier = Modifier.fillMaxWidth(),
@@ -1033,7 +1032,7 @@ private fun HomeFooter(
           colors =
             ButtonDefaults.buttonColors(
               containerColor = Color.White,
-              contentColor = BrandBlueDeep,
+              contentColor = BrandNavy,
             ),
           modifier = Modifier.testTag("footer_returns_button"),
         ) {

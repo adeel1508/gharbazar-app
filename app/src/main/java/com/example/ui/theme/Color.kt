@@ -2,78 +2,88 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// PriceOye-like blue palette — matches the GharBazar website
-// (header gradient #48AFFF -> #3FA3F5, deep blue #1B7FD4).
-val BrandBlue = Color(0xFF48AFFF)
-val BrandBlueGradientEnd = Color(0xFF3FA3F5)
-val BrandBlueDark = Color(0xFF2E9BE6)
-val BrandBlueDeep = Color(0xFF1B7FD4)
-val OnBrandBlue = Color(0xFFFFFFFF)
-val BrandBlueContainer = Color(0xFFD6EBFF)
-val OnBrandBlueContainer = Color(0xFF003258)
+// Zango palette (Dec 9, 2026 — Logo 2, cart-Z): navy primary, orange accent
+// CTAs, emerald trust green, white / off-white backgrounds, charcoal text.
+// Replaces the old blue palette (#48AFFF -> #1B7FD4); the old logo is kept
+// as logo-zango-old-blue.svg in the goal's hidden_files/zango-logo/ folder.
 
-val SkySecondary = Color(0xFF48AFFF)
-val OnSkySecondary = Color(0xFFFFFFFF)
-val SkyContainer = Color(0xFFD6EBFF)
-val OnSkyContainer = Color(0xFF003258)
+// Primary — navy.
+val BrandNavy = Color(0xFF0F1D38)
+val BrandNavyLight = Color(0xFF1B2F52)
+val OnBrandNavy = Color(0xFFFFFFFF)
+val BrandNavyContainer = Color(0xFFDCE3F0)
+val OnBrandNavyContainer = Color(0xFF0F1D38)
 
-val BlueTertiary = Color(0xFF2E9BE6)
-val OnBlueTertiary = Color(0xFFFFFFFF)
-val BlueTertiaryContainer = Color(0xFFC4E3FB)
-val OnBlueTertiaryContainer = Color(0xFF0B3D5C)
+// Accent — orange, used for the main shopping CTAs
+// (Add to Cart, Proceed to Checkout, Place Order).
+val AccentOrange = Color(0xFFFD6D38)
+val AccentOrangeDark = Color(0xFFE85A24)
+val OnAccentOrange = Color(0xFFFFFFFF)
+val AccentOrangeContainer = Color(0xFFFFE4D6)
+val OnAccentOrangeContainer = Color(0xFF7A2E0E)
 
-// Accent tokens shared by product cards, ratings and discount badges.
+// Trust — emerald green (discount badges, availability, COD trust).
+val TrustGreen = Color(0xFF0F7A4D)
+val OnTrustGreen = Color(0xFFFFFFFF)
+val TrustGreenContainer = Color(0xFFD1F2E3)
+val OnTrustGreenContainer = Color(0xFF053B24)
+
+// Discount badge tokens — same emerald as TrustGreen (kept names so the
+// product card / detail badge call sites do not change).
+val DiscountGreen = TrustGreen
+val OnDiscountGreen = OnTrustGreen
+val DiscountGreenContainer = TrustGreenContainer
+val OnDiscountGreenContainer = OnTrustGreenContainer
+
+// Accent tokens shared by product cards and ratings.
 val StarGold = Color(0xFFFFA41C)
-val DiscountGreen = Color(0xFF16A34A)
-val OnDiscountGreen = Color(0xFFFFFFFF)
-val DiscountGreenContainer = Color(0xFFDCFCE7)
-val OnDiscountGreenContainer = Color(0xFF052E16)
 val StarGrey = Color(0xFFD6D6D6)
 
-val LightBlueBackground = Color(0xFFF4F8FC)
-val DarkOnBackground = Color(0xFF0F1B26)
+// Light theme surfaces — white / soft off-white, charcoal text.
+val OffWhiteBackground = Color(0xFFF7F8FA)
+val CharcoalOnBackground = Color(0xFF1F2937)
 val WhiteSurface = Color(0xFFFFFFFF)
-val DarkOnSurface = Color(0xFF0F1B26)
-val LightSurfaceVariant = Color(0xFFE8F1F9)
-val DarkOnSurfaceVariant = Color(0xFF4A6072)
+val CharcoalOnSurface = Color(0xFF1F2937)
+val LightSurfaceVariant = Color(0xFFEDF0F4)
+val GreyOnSurfaceVariant = Color(0xFF4B5563)
 
 val SurfaceContainerLowestLight = Color(0xFFFFFFFF)
-val SurfaceContainerLowLight = Color(0xFFF4F8FC)
-val SurfaceContainerLight = Color(0xFFEAF2F9)
-val SurfaceContainerHighLight = Color(0xFFDFEAF3)
+val SurfaceContainerLowLight = Color(0xFFF7F8FA)
+val SurfaceContainerLight = Color(0xFFEFF1F5)
+val SurfaceContainerHighLight = Color(0xFFE6E9EF)
 
-val BlueOutline = Color(0xFFB9D2E4)
-val BlueOutlineVariant = Color(0xFFDCE9F2)
+val NavyOutline = Color(0xFFCBD5E1)
+val NavyOutlineVariant = Color(0xFFE2E8F0)
 
 val ErrorRed = Color(0xFFBA1A1A)
 val OnErrorRed = Color(0xFFFFFFFF)
 val ErrorContainerRed = Color(0xFFFFDAD6)
 val OnErrorContainerRed = Color(0xFF410002)
 
-// Dark Theme Tokens — lighter blues so text stays readable on dark navy.
-val BrandBluePrimaryDark = Color(0xFF8CCBFF)
-val OnBrandBlueDark = Color(0xFF003258)
-val BrandBlueContainerDark = Color(0xFF0B4F86)
-val OnBrandBlueContainerDark = Color(0xFFD6EBFF)
+// Dark Theme Tokens — lighter tints so text stays readable on dark navy.
+val BrandNavyPrimaryDark = Color(0xFF9DB1D6)
+val OnBrandNavyDark = Color(0xFF0F1D38)
+val BrandNavyContainerDark = Color(0xFF1B2F52)
+val OnBrandNavyContainerDark = Color(0xFFDCE3F0)
 
-val SkySecondaryDark = Color(0xFF6CBEFF)
-val OnSkySecondaryDark = Color(0xFF003350)
-val SkyContainerDark = Color(0xFF14486B)
-val OnSkyContainerDark = Color(0xFFD6EBFF)
+val AccentOrangeDarkTheme = Color(0xFFFF8A5C)
+val OnAccentOrangeDark = Color(0xFF4A1E05)
+val AccentOrangeContainerDark = Color(0xFF5C2A12)
+val OnAccentOrangeContainerDark = Color(0xFFFFD9C4)
 
-val BlueTertiaryDark = Color(0xFF7CC6FF)
-val OnBlueTertiaryDark = Color(0xFF003350)
-val BlueTertiaryContainerDark = Color(0xFF0E4A75)
-val OnBlueTertiaryContainerDark = Color(0xFFC4E3FB)
+val TrustGreenDark = Color(0xFF34D399)
+val OnTrustGreenDark = Color(0xFF053B24)
+val TrustGreenContainerDark = Color(0xFF0B3D29)
+val OnTrustGreenContainerDark = Color(0xFFD1F2E3)
 
-val NavyBackgroundDark = Color(0xFF0F1B26)
-val LightOnBackgroundDark = Color(0xFFEAF2F9)
-val NavySurfaceDark = Color(0xFF0F1B26)
-val LightOnSurfaceDark = Color(0xFFEAF2F9)
-val SurfaceVariantDark = Color(0xFF1E3245)
-val OnSurfaceVariantDark = Color(0xFFB9CBD9)
-val SurfaceContainerLowDark = Color(0xFF16222E)
-val SurfaceContainerDark = Color(0xFF1B2A38)
-val SurfaceContainerHighDark = Color(0xFF243646)
-val BlueOutlineDark = Color(0xFF4A6072)
-val BlueOutlineVariantDark = Color(0xFF2A3F52)
+val NavyBackgroundDark = Color(0xFF0A1322)
+val LightOnBackgroundDark = Color(0xFFEDF0F4)
+val NavySurfaceDark = Color(0xFF0F1D38)
+val LightOnSurfaceDark = Color(0xFFF7F8FA)
+val SurfaceVariantDark = Color(0xFF1B2B47)
+val OnSurfaceVariantDark = Color(0xFFB9C4D6)
+val SurfaceContainerLowDark = Color(0xFF0D1828)
+val SurfaceContainerDark = Color(0xFF131F33)
+val SurfaceContainerHighDark = Color(0xFF1B2B47)
+val NavyOutlineDark = Color(0xFF3D4E6B)
+val NavyOutlineVariantDark = Color(0xFF24344F)

@@ -1,25 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Launcher icon background: brand blue gradient, light #48AFFF at the
-     top-left to deep #1B7FD4 at the bottom-right (same gradient as the
-     app header). Vector gradient (API 24+, minSdk is 29). -->
+<!-- Launcher icon background: flat brand navy #0F1D38 (Logo 2, cart-Z).
+     The old blue gradient (#48AFFF -> #1B7FD4) is retired with the old logo. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:pathData="M0,0h108v108h-108z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:type="linear"
-                android:startX="0"
-                android:startY="0"
-                android:endX="108"
-                android:endY="108">
-                <item android:offset="0" android:color="#48AFFF" />
-                <item android:offset="1" android:color="#1B7FD4" />
-            </gradient>
-        </aapt:attr>
-    </path>
+        android:fillColor="#0F1D38"
+        android:pathData="M0,0h108v108h-108z" />
 </vector>

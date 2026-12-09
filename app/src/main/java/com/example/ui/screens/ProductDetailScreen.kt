@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -79,6 +80,9 @@ import com.example.ui.components.CodTrustBadge
 import com.example.ui.components.DiscountPriceRow
 import com.example.ui.components.QuantityStepper
 import com.example.ui.components.RatingSummaryRow
+import com.example.ui.theme.AccentOrange
+import com.example.ui.theme.DiscountGreen
+import com.example.ui.theme.OnAccentOrange
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -215,6 +219,11 @@ fun ProductDetailScreen(
               Button(
                 onClick = { onAddToCart(product, selectedQuantity) },
                 enabled = product.isAvailable,
+                colors =
+                  ButtonDefaults.buttonColors(
+                    containerColor = AccentOrange,
+                    contentColor = OnAccentOrange,
+                  ),
                 modifier =
                   Modifier.weight(1.25f)
                     .height(50.dp)
@@ -482,7 +491,7 @@ private fun ProductDetailInfoColumn(
           textDecoration = TextDecoration.LineThrough,
         )
         Surface(
-          color = Color(0xFF16A34A),
+          color = DiscountGreen,
           contentColor = Color.White,
           shape = CircleShape,
         ) {

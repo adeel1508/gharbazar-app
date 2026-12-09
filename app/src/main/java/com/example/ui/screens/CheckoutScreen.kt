@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -60,6 +61,8 @@ import com.example.model.formatPkr
 import com.example.ui.components.CachedProductImage
 import com.example.ui.components.CodOnlyNoticeCard
 import com.example.ui.components.OrderSummaryCard
+import com.example.ui.theme.AccentOrange
+import com.example.ui.theme.OnAccentOrange
 import com.example.viewmodel.StoreUiState
 
 @Composable
@@ -403,6 +406,11 @@ fun CheckoutScreen(
 
       Button(
         onClick = onPlaceOrder,
+        colors =
+          ButtonDefaults.buttonColors(
+            containerColor = AccentOrange,
+            contentColor = OnAccentOrange,
+          ),
         modifier =
           Modifier.fillMaxWidth()
             .height(54.dp)
