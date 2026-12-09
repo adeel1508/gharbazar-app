@@ -2,20 +2,29 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Zango palette (Dec 9, 2026 — Logo 2, cart-Z): navy primary, orange accent
-// CTAs, emerald trust green, white / off-white backgrounds, charcoal text.
-// Replaces the old blue palette (#48AFFF -> #1B7FD4); the old logo is kept
-// as logo-zango-old-blue.svg in the goal's hidden_files/zango-logo/ folder.
+// Zango palette (Dec 9, 2026 — fresh light theme): teal primary, orange
+// small accents only, emerald trust green, white / off-white backgrounds,
+// charcoal text. The navy tile logo (Logo 2, cart-Z) stays as the launcher
+// icon; navy survives only as the brand-title text color on white.
+// Replaces the Dec 9 navy theme (header/footer navy, orange CTAs) — Adeel
+// said the navy was "too dark" and wants fresh light colors, same as the
+// website light theme live since 23:15 PKT. The old blue logo is kept as
+// logo-zango-old-blue.svg in the goal's hidden_files/zango-logo/ folder.
 
-// Primary — navy.
+// Primary — fresh teal (light theme): CTAs, links, active states.
+val BrandTeal = Color(0xFF0F766E)
+val BrandTealDark = Color(0xFF0B5E57)
+val OnBrandTeal = Color(0xFFFFFFFF)
+val BrandTealContainer = Color(0xFFD7F0EC)
+val OnBrandTealContainer = Color(0xFF0B5E57)
+
+// Brand navy — only the brand-title text color on white surfaces now
+// (matches the website light header: navy title, teal subtitle).
 val BrandNavy = Color(0xFF0F1D38)
-val BrandNavyLight = Color(0xFF1B2F52)
-val OnBrandNavy = Color(0xFFFFFFFF)
-val BrandNavyContainer = Color(0xFFDCE3F0)
-val OnBrandNavyContainer = Color(0xFF0F1D38)
 
-// Accent — orange, used for the main shopping CTAs
-// (Add to Cart, Proceed to Checkout, Place Order).
+// Accent — orange, used ONLY for small accents now (discount labels,
+// chat button). The three money CTAs are teal since the Dec 9 light theme
+// (they were solid orange in v1.0.42).
 val AccentOrange = Color(0xFFFD6D38)
 val AccentOrangeDark = Color(0xFFE85A24)
 val OnAccentOrange = Color(0xFFFFFFFF)
@@ -60,11 +69,11 @@ val OnErrorRed = Color(0xFFFFFFFF)
 val ErrorContainerRed = Color(0xFFFFDAD6)
 val OnErrorContainerRed = Color(0xFF410002)
 
-// Dark Theme Tokens — lighter tints so text stays readable on dark navy.
-val BrandNavyPrimaryDark = Color(0xFF9DB1D6)
-val OnBrandNavyDark = Color(0xFF0F1D38)
-val BrandNavyContainerDark = Color(0xFF1B2F52)
-val OnBrandNavyContainerDark = Color(0xFFDCE3F0)
+// Dark Theme Tokens — teal tints on neutral dark surfaces (no navy).
+val BrandTealPrimaryDark = Color(0xFF5EEAD4)
+val OnBrandTealDark = Color(0xFF042F2E)
+val BrandTealContainerDark = Color(0xFF134E4A)
+val OnBrandTealContainerDark = Color(0xFFCCFBF1)
 
 val AccentOrangeDarkTheme = Color(0xFFFF8A5C)
 val OnAccentOrangeDark = Color(0xFF4A1E05)
@@ -76,14 +85,14 @@ val OnTrustGreenDark = Color(0xFF053B24)
 val TrustGreenContainerDark = Color(0xFF0B3D29)
 val OnTrustGreenContainerDark = Color(0xFFD1F2E3)
 
-val NavyBackgroundDark = Color(0xFF0A1322)
+val DarkBackground = Color(0xFF121417)
 val LightOnBackgroundDark = Color(0xFFEDF0F4)
-val NavySurfaceDark = Color(0xFF0F1D38)
+val DarkSurface = Color(0xFF1E2126)
 val LightOnSurfaceDark = Color(0xFFF7F8FA)
-val SurfaceVariantDark = Color(0xFF1B2B47)
-val OnSurfaceVariantDark = Color(0xFFB9C4D6)
-val SurfaceContainerLowDark = Color(0xFF0D1828)
-val SurfaceContainerDark = Color(0xFF131F33)
-val SurfaceContainerHighDark = Color(0xFF1B2B47)
-val NavyOutlineDark = Color(0xFF3D4E6B)
-val NavyOutlineVariantDark = Color(0xFF24344F)
+val DarkSurfaceVariant = Color(0xFF26292F)
+val OnDarkSurfaceVariant = Color(0xFFB9C4D6)
+val DarkSurfaceContainerLow = Color(0xFF0D0F12)
+val DarkSurfaceContainer = Color(0xFF17191D)
+val DarkSurfaceContainerHigh = Color(0xFF26292F)
+val DarkOutline = Color(0xFF3A4048)
+val DarkOutlineVariant = Color(0xFF2A2E35)

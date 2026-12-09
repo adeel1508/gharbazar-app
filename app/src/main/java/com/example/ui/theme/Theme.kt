@@ -11,10 +11,10 @@ import androidx.compose.ui.unit.dp
 
 private val LightColorScheme =
   lightColorScheme(
-    primary = BrandNavy,
-    onPrimary = OnBrandNavy,
-    primaryContainer = BrandNavyContainer,
-    onPrimaryContainer = OnBrandNavyContainer,
+    primary = BrandTeal,
+    onPrimary = OnBrandTeal,
+    primaryContainer = BrandTealContainer,
+    onPrimaryContainer = OnBrandTealContainer,
     secondary = AccentOrange,
     onSecondary = OnAccentOrange,
     secondaryContainer = AccentOrangeContainer,
@@ -43,10 +43,10 @@ private val LightColorScheme =
 
 private val DarkColorScheme =
   darkColorScheme(
-    primary = BrandNavyPrimaryDark,
-    onPrimary = OnBrandNavyDark,
-    primaryContainer = BrandNavyContainerDark,
-    onPrimaryContainer = OnBrandNavyContainerDark,
+    primary = BrandTealPrimaryDark,
+    onPrimary = OnBrandTealDark,
+    primaryContainer = BrandTealContainerDark,
+    onPrimaryContainer = OnBrandTealContainerDark,
     secondary = AccentOrangeDarkTheme,
     onSecondary = OnAccentOrangeDark,
     secondaryContainer = AccentOrangeContainerDark,
@@ -55,17 +55,17 @@ private val DarkColorScheme =
     onTertiary = OnTrustGreenDark,
     tertiaryContainer = TrustGreenContainerDark,
     onTertiaryContainer = OnTrustGreenContainerDark,
-    background = NavyBackgroundDark,
+    background = DarkBackground,
     onBackground = LightOnBackgroundDark,
-    surface = NavySurfaceDark,
+    surface = DarkSurface,
     onSurface = LightOnSurfaceDark,
-    surfaceVariant = SurfaceVariantDark,
-    onSurfaceVariant = OnSurfaceVariantDark,
-    surfaceContainerLow = SurfaceContainerLowDark,
-    surfaceContainer = SurfaceContainerDark,
-    surfaceContainerHigh = SurfaceContainerHighDark,
-    outline = NavyOutlineDark,
-    outlineVariant = NavyOutlineVariantDark,
+    surfaceVariant = DarkSurfaceVariant,
+    onSurfaceVariant = OnDarkSurfaceVariant,
+    surfaceContainerLow = DarkSurfaceContainerLow,
+    surfaceContainer = DarkSurfaceContainer,
+    surfaceContainerHigh = DarkSurfaceContainerHigh,
+    outline = DarkOutline,
+    outlineVariant = DarkOutlineVariant,
   )
 
 val GharBazarShapes =

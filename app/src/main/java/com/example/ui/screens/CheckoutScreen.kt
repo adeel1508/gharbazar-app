@@ -61,8 +61,8 @@ import com.example.model.formatPkr
 import com.example.ui.components.CachedProductImage
 import com.example.ui.components.CodOnlyNoticeCard
 import com.example.ui.components.OrderSummaryCard
-import com.example.ui.theme.AccentOrange
-import com.example.ui.theme.OnAccentOrange
+import com.example.ui.theme.BrandTeal
+import com.example.ui.theme.OnBrandTeal
 import com.example.viewmodel.StoreUiState
 
 @Composable
@@ -408,8 +408,8 @@ fun CheckoutScreen(
         onClick = onPlaceOrder,
         colors =
           ButtonDefaults.buttonColors(
-            containerColor = AccentOrange,
-            contentColor = OnAccentOrange,
+            containerColor = BrandTeal,
+            contentColor = OnBrandTeal,
           ),
         modifier =
           Modifier.fillMaxWidth()

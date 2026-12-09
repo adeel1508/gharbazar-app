@@ -104,7 +104,9 @@ import com.example.ui.components.DiscountPriceRow
 import com.example.ui.components.RatingSummaryRow
 import com.example.ui.components.StoreTrustStrip
 import com.example.ui.theme.BrandNavy
-import com.example.ui.theme.BrandNavyLight
+import com.example.ui.theme.BrandTeal
+import com.example.ui.theme.OffWhiteBackground
+import com.example.ui.theme.OnBrandTeal
 import com.example.viewmodel.StoreUiState
 import kotlinx.coroutines.delay
 
@@ -290,16 +292,15 @@ private fun HomeHeader(
   onOpenAccount: () -> Unit,
   onSearchSubmit: () -> Unit,
 ) {
-  val headerGradient =
-    Brush.linearGradient(colors = listOf(BrandNavyLight, BrandNavy))
-
+  // Fresh light header (Dec 9 light theme): white surface, navy brand
+  // title, teal subtitle/icons — no more navy gradient.
   Surface(
     modifier = Modifier.fillMaxWidth(),
     shape = MaterialTheme.shapes.large,
     shadowElevation = 2.dp,
   ) {
     Column(
-      modifier = Modifier.fillMaxWidth().background(headerGradient).padding(16.dp),
+      modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(16.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       Row(
@@ -315,7 +316,7 @@ private fun HomeHeader(
           Icon(
             imageVector = Icons.Filled.Storefront,
             contentDescription = null,
-            tint = Color.White,
+            tint = BrandTeal,
             modifier = Modifier.size(28.dp),
           )
           Column {
@@ -323,14 +324,14 @@ private fun HomeHeader(
               text = stringResource(R.string.app_name),
               style = MaterialTheme.typography.titleLarge,
               fontWeight = FontWeight.Bold,
-              color = Color.White,
+              color = BrandNavy,
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )
             Text(
               text = stringResource(R.string.tagline_pakistan_cod),
               style = MaterialTheme.typography.labelSmall,
-              color = Color.White.copy(alpha = 0.85f),
+              color = BrandTeal,
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )
@@ -348,7 +349,7 @@ private fun HomeHeader(
             Icon(
               imageVector = Icons.Filled.Person,
               contentDescription = "My Account",
-              tint = Color.White,
+              tint = BrandTeal,
               modifier = Modifier.size(24.dp),
             )
           }
@@ -360,7 +361,7 @@ private fun HomeHeader(
             Icon(
               imageVector = Icons.Filled.AdminPanelSettings,
               contentDescription = "Seller / Admin",
-              tint = Color.White,
+              tint = BrandTeal,
               modifier = Modifier.size(24.dp),
             )
           }
@@ -373,8 +374,8 @@ private fun HomeHeader(
               badge = {
                 if (cartCount > 0) {
                   Badge(
-                    containerColor = Color.White,
-                    contentColor = BrandNavy,
+                    containerColor = BrandTeal,
+                    contentColor = OnBrandTeal,
                   ) { Text(text = cartCount.toString()) }
                 }
               }
@@ -382,7 +383,7 @@ private fun HomeHeader(
               Icon(
                 imageVector = Icons.Filled.ShoppingCart,
                 contentDescription = stringResource(R.string.nav_cart),
-                tint = Color.White,
+                tint = BrandTeal,
                 modifier = Modifier.size(24.dp),
               )
             }
@@ -431,11 +432,12 @@ private fun HomeHeader(
         keyboardActions = KeyboardActions(onSearch = { onSearchSubmit() }),
         colors =
           OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = Color.White,
-            unfocusedContainerColor = Color.White,
-            disabledContainerColor = Color.White,
-            focusedBorderColor = Color.Transparent,
-            unfocusedBorderColor = Color.Transparent,
+            // Off-white field + visible border so it reads on the white header.
+            focusedContainerColor = OffWhiteBackground,
+            unfocusedContainerColor = OffWhiteBackground,
+            disabledContainerColor = OffWhiteBackground,
+            focusedBorderColor = MaterialTheme.colorScheme.outline,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
             focusedTextColor = MaterialTheme.colorScheme.onSurface,
             unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
             cursorColor = MaterialTheme.colorScheme.primary,
@@ -995,34 +997,33 @@ private fun HomeFooter(
   onOpenReturns: () -> Unit,
   onOpenContact: () -> Unit,
 ) {
-  val footerGradient =
-    Brush.linearGradient(colors = listOf(BrandNavy, BrandNavyLight))
-
+  // Fresh light footer (Dec 9 light theme): light surface, charcoal text,
+  // teal buttons — no more navy gradient.
   Surface(
     modifier = Modifier.fillMaxWidth(),
     shape = MaterialTheme.shapes.large,
     shadowElevation = 2.dp,
   ) {
     Column(
-      modifier = Modifier.fillMaxWidth().background(footerGradient).padding(20.dp),
+      modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(20.dp),
       verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
       Text(
         text = stringResource(R.string.app_name),
         style = MaterialTheme.typography.titleLarge,
         fontWeight = FontWeight.Bold,
-        color = Color.White,
+        color = BrandNavy,
       )
       Text(
         text = stringResource(R.string.footer_tagline),
         style = MaterialTheme.typography.bodyMedium,
-        color = Color.White.copy(alpha = 0.90f),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
       Text(
         text = stringResource(R.string.footer_trust_line),
         style = MaterialTheme.typography.labelLarge,
         fontWeight = FontWeight.SemiBold,
-        color = Color.White,
+        color = MaterialTheme.colorScheme.onSurface,
       )
       Row(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1031,8 +1032,8 @@ private fun HomeFooter(
           onClick = onOpenReturns,
           colors =
             ButtonDefaults.buttonColors(
-              containerColor = Color.White,
-              contentColor = BrandNavy,
+              containerColor = BrandTeal,
+              contentColor = OnBrandTeal,
             ),
           modifier = Modifier.testTag("footer_returns_button"),
         ) {
@@ -1041,8 +1042,8 @@ private fun HomeFooter(
         OutlinedButton(
           onClick = onOpenContact,
           colors =
-            ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-          border = BorderStroke(1.dp, Color.White),
+            ButtonDefaults.outlinedButtonColors(contentColor = BrandTeal),
+          border = BorderStroke(1.dp, BrandTeal),
           modifier = Modifier.testTag("footer_contact_button"),
         ) {
           Text(text = stringResource(R.string.home_contact_us))
