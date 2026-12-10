@@ -11,10 +11,10 @@ import androidx.compose.ui.unit.dp
 
 private val LightColorScheme =
   lightColorScheme(
-    primary = BrandTeal,
-    onPrimary = OnBrandTeal,
-    primaryContainer = BrandTealContainer,
-    onPrimaryContainer = OnBrandTealContainer,
+    primary = BrandBlue,
+    onPrimary = OnBrandBlue,
+    primaryContainer = BrandBlueContainer,
+    onPrimaryContainer = OnBrandBlueContainer,
     secondary = AccentOrange,
     onSecondary = OnAccentOrange,
     secondaryContainer = AccentOrangeContainer,
@@ -43,10 +43,10 @@ private val LightColorScheme =
 
 private val DarkColorScheme =
   darkColorScheme(
-    primary = BrandTealPrimaryDark,
-    onPrimary = OnBrandTealDark,
-    primaryContainer = BrandTealContainerDark,
-    onPrimaryContainer = OnBrandTealContainerDark,
+    primary = BrandBluePrimaryDark,
+    onPrimary = OnBrandBlueDark,
+    primaryContainer = BrandBlueContainerDark,
+    onPrimaryContainer = OnBrandBlueContainerDark,
     secondary = AccentOrangeDarkTheme,
     onSecondary = OnAccentOrangeDark,
     secondaryContainer = AccentOrangeContainerDark,

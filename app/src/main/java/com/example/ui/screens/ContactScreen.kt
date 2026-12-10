@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.FirebaseClient
 import com.example.data.SupportConfig
+import com.example.ui.theme.AccentOrange
 import com.google.firebase.firestore.FieldValue
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
@@ -333,6 +334,8 @@ fun ContactScreen(
               Icon(
                 imageVector = Icons.AutoMirrored.Filled.Send,
                 contentDescription = stringResource(R.string.support_chat_send),
+                // Safed Bright: chat send is an orange CTA accent.
+                tint = AccentOrange,
               )
             }
           }

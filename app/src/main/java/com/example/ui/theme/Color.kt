@@ -2,29 +2,31 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Zango palette (Dec 9, 2026 — fresh light theme): teal primary, orange
-// small accents only, emerald trust green, white / off-white backgrounds,
-// charcoal text. The navy tile logo (Logo 2, cart-Z) stays as the launcher
-// icon; navy survives only as the brand-title text color on white.
-// Replaces the Dec 9 navy theme (header/footer navy, orange CTAs) — Adeel
-// said the navy was "too dark" and wants fresh light colors, same as the
-// website light theme live since 23:15 PKT. The old blue logo is kept as
-// logo-zango-old-blue.svg in the goal's hidden_files/zango-logo/ folder.
+// Zango palette (Dec 10, 2026 — SAFED BRIGHT theme): vivid bright blue
+// primary, orange CTA accents, emerald trust green, white / off-white
+// backgrounds, charcoal text. The navy tile logo (Logo 2, cart-Z) stays as
+// the launcher icon; navy survives only as the brand-title text color on
+// white. Replaces the Dec 9 teal light theme (#0F766E) — Adeel picked
+// Safed Bright from a 3-option preview and called the teal "dull".
+// The old blue logo is kept as logo-zango-old-blue.svg in the goal's
+// hidden_files/zango-logo/ folder.
 
-// Primary — fresh teal (light theme): CTAs, links, active states.
-val BrandTeal = Color(0xFF0F766E)
-val BrandTealDark = Color(0xFF0B5E57)
-val OnBrandTeal = Color(0xFFFFFFFF)
-val BrandTealContainer = Color(0xFFD7F0EC)
-val OnBrandTealContainer = Color(0xFF0B5E57)
+// Primary — vivid bright blue (light theme): buttons, links, active states.
+val BrandBlue = Color(0xFF1B7FD4)
+val BrandBlueDark = Color(0xFF1565A8)
+val OnBrandBlue = Color(0xFFFFFFFF)
+val BrandBlueContainer = Color(0xFFEAF6FF)
+val OnBrandBlueContainer = Color(0xFF0B4F86)
 
 // Brand navy — only the brand-title text color on white surfaces now
-// (matches the website light header: navy title, teal subtitle).
+// (matches the website light header: navy title, blue subtitle).
 val BrandNavy = Color(0xFF0F1D38)
 
-// Accent — orange, used ONLY for small accents now (discount labels,
-// chat button). The three money CTAs are teal since the Dec 9 light theme
-// (they were solid orange in v1.0.42).
+// Accent — orange, the CTA accent now (Add to Cart, Proceed to Checkout,
+// Place Order, discount % labels, chat send button). White text on it.
+// (Was small-accents-only under the Dec 9 teal theme; the three money
+// CTAs were solid teal then, solid orange now per the Safed Bright
+// palette Adeel approved.)
 val AccentOrange = Color(0xFFFD6D38)
 val AccentOrangeDark = Color(0xFFE85A24)
 val OnAccentOrange = Color(0xFFFFFFFF)
@@ -69,11 +71,11 @@ val OnErrorRed = Color(0xFFFFFFFF)
 val ErrorContainerRed = Color(0xFFFFDAD6)
 val OnErrorContainerRed = Color(0xFF410002)
 
-// Dark Theme Tokens — teal tints on neutral dark surfaces (no navy).
-val BrandTealPrimaryDark = Color(0xFF5EEAD4)
-val OnBrandTealDark = Color(0xFF042F2E)
-val BrandTealContainerDark = Color(0xFF134E4A)
-val OnBrandTealContainerDark = Color(0xFFCCFBF1)
+// Dark Theme Tokens — bright-blue tints on neutral dark surfaces (no navy).
+val BrandBluePrimaryDark = Color(0xFF7FBCEF)
+val OnBrandBlueDark = Color(0xFF062A44)
+val BrandBlueContainerDark = Color(0xFF0B3D66)
+val OnBrandBlueContainerDark = Color(0xFFD6EBFF)
 
 val AccentOrangeDarkTheme = Color(0xFFFF8A5C)
 val OnAccentOrangeDark = Color(0xFF4A1E05)

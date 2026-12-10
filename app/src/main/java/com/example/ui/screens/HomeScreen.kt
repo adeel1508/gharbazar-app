@@ -103,10 +103,11 @@ import com.example.ui.components.CachedProductImage
 import com.example.ui.components.DiscountPriceRow
 import com.example.ui.components.RatingSummaryRow
 import com.example.ui.components.StoreTrustStrip
+import com.example.ui.theme.AccentOrange
 import com.example.ui.theme.BrandNavy
-import com.example.ui.theme.BrandTeal
+import com.example.ui.theme.BrandBlue
 import com.example.ui.theme.OffWhiteBackground
-import com.example.ui.theme.OnBrandTeal
+import com.example.ui.theme.OnBrandBlue
 import com.example.viewmodel.StoreUiState
 import kotlinx.coroutines.delay
 
@@ -293,7 +294,7 @@ private fun HomeHeader(
   onSearchSubmit: () -> Unit,
 ) {
   // Fresh light header (Dec 9 light theme): white surface, navy brand
-  // title, teal subtitle/icons — no more navy gradient.
+  // title, blue subtitle/icons — no more navy gradient.
   Surface(
     modifier = Modifier.fillMaxWidth(),
     shape = MaterialTheme.shapes.large,
@@ -316,7 +317,7 @@ private fun HomeHeader(
           Icon(
             imageVector = Icons.Filled.Storefront,
             contentDescription = null,
-            tint = BrandTeal,
+            tint = BrandBlue,
             modifier = Modifier.size(28.dp),
           )
           Column {
@@ -331,7 +332,7 @@ private fun HomeHeader(
             Text(
               text = stringResource(R.string.tagline_pakistan_cod),
               style = MaterialTheme.typography.labelSmall,
-              color = BrandTeal,
+              color = BrandBlue,
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )
@@ -349,7 +350,7 @@ private fun HomeHeader(
             Icon(
               imageVector = Icons.Filled.Person,
               contentDescription = "My Account",
-              tint = BrandTeal,
+              tint = BrandBlue,
               modifier = Modifier.size(24.dp),
             )
           }
@@ -361,7 +362,7 @@ private fun HomeHeader(
             Icon(
               imageVector = Icons.Filled.AdminPanelSettings,
               contentDescription = "Seller / Admin",
-              tint = BrandTeal,
+              tint = BrandBlue,
               modifier = Modifier.size(24.dp),
             )
           }
@@ -374,8 +375,8 @@ private fun HomeHeader(
               badge = {
                 if (cartCount > 0) {
                   Badge(
-                    containerColor = BrandTeal,
-                    contentColor = OnBrandTeal,
+                    containerColor = BrandBlue,
+                    contentColor = OnBrandBlue,
                   ) { Text(text = cartCount.toString()) }
                 }
               }
@@ -383,7 +384,7 @@ private fun HomeHeader(
               Icon(
                 imageVector = Icons.Filled.ShoppingCart,
                 contentDescription = stringResource(R.string.nav_cart),
-                tint = BrandTeal,
+                tint = BrandBlue,
                 modifier = Modifier.size(24.dp),
               )
             }
@@ -588,7 +589,7 @@ private fun HeroSlider(
                 text = product.discountLabel,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                color = com.example.ui.theme.DiscountGreen,
+                color = AccentOrange,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
               )
             }
@@ -998,7 +999,7 @@ private fun HomeFooter(
   onOpenContact: () -> Unit,
 ) {
   // Fresh light footer (Dec 9 light theme): light surface, charcoal text,
-  // teal buttons — no more navy gradient.
+  // blue buttons — no more navy gradient.
   Surface(
     modifier = Modifier.fillMaxWidth(),
     shape = MaterialTheme.shapes.large,
@@ -1032,8 +1033,8 @@ private fun HomeFooter(
           onClick = onOpenReturns,
           colors =
             ButtonDefaults.buttonColors(
-              containerColor = BrandTeal,
-              contentColor = OnBrandTeal,
+              containerColor = BrandBlue,
+              contentColor = OnBrandBlue,
             ),
           modifier = Modifier.testTag("footer_returns_button"),
         ) {
@@ -1042,8 +1043,8 @@ private fun HomeFooter(
         OutlinedButton(
           onClick = onOpenContact,
           colors =
-            ButtonDefaults.outlinedButtonColors(contentColor = BrandTeal),
-          border = BorderStroke(1.dp, BrandTeal),
+            ButtonDefaults.outlinedButtonColors(contentColor = BrandBlue),
+          border = BorderStroke(1.dp, BrandBlue),
           modifier = Modifier.testTag("footer_contact_button"),
         ) {
           Text(text = stringResource(R.string.home_contact_us))

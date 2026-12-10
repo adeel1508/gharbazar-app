@@ -80,9 +80,9 @@ import com.example.ui.components.CodTrustBadge
 import com.example.ui.components.DiscountPriceRow
 import com.example.ui.components.QuantityStepper
 import com.example.ui.components.RatingSummaryRow
-import com.example.ui.theme.BrandTeal
+import com.example.ui.theme.AccentOrange
 import com.example.ui.theme.DiscountGreen
-import com.example.ui.theme.OnBrandTeal
+import com.example.ui.theme.OnAccentOrange
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -221,8 +221,8 @@ fun ProductDetailScreen(
                 enabled = product.isAvailable,
                 colors =
                   ButtonDefaults.buttonColors(
-                    containerColor = BrandTeal,
-                    contentColor = OnBrandTeal,
+                    containerColor = AccentOrange,
+                    contentColor = OnAccentOrange,
                   ),
                 modifier =
                   Modifier.weight(1.25f)
